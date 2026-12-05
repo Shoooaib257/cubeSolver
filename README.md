@@ -1,0 +1,29 @@
+# Cube Solver
+
+A website that solves 2x2 and 3x3 cubes. Paint the stickers, pick a Short Solve or a Learn Solve, and follow the moves on a 3D cube. Everything runs in the browser.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+`npm test` runs the cube logic tests. `npm run build` writes the static site to `dist/`.
+
+## How to hold the cube
+
+On a 3x3, hold the yellow centre on top and the green centre facing you (so orange is on the right and white is underneath). A 2x2 can be held any way, as long as it stays that way; the solution finishes with yellow on top and green in front.
+
+## Where things are
+
+- `src/cube/model.js` – stickers and moves
+- `src/cube/validate.js` – checks that a painted cube can exist
+- `src/cube/short.js` – Short Solve, using [cubing.js](https://github.com/cubing/cubing.js) (MPL-2.0 or GPL-3.0-or-later)
+- `src/cube/learn.js` – Learn Solve, the layer-by-layer method
+- `src/components/` – the Net, the 3D cube and Playback
+
+Terms are defined in [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr](docs/adr).

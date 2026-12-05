@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
+import {
+  ALL_MOVES,
+  FACES,
+  applyMoves,
+  geometry,
+  isSolved,
+  randomScramble,
+  simplify,
+  solvedState,
+} from "../src/cube/model.js";
+import { validate } from "../src/cube/validate.js";
+import { learnSolve } from "../src/cube/learn.js";
+import { shortSolve, toPattern } from "../src/cube/short.js";
+
+// Seeded so a failing scramble can be reproduced.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const scrambled = (n, scramble) => applyMoves(solvedState(n), scramble);
+const loaders = { 2: cube2x2x2, 3: cube3x3x3 };
+
+describe.each([2, 3])("%ix cube model", (n) => {
+  it("returns to solved after four quarter turns", () => {
+    for (const face of FACES) {
+      expect(isSolved(applyMoves(solvedState(n), [face, face, face, face]))).toBe(true);
+      expect(isSolved(applyMoves(solvedState(n), [face, `${face}'`]))).toBe(true);
+    }
+  });
+
+  it("agrees with cubing.js on every move and on random scrambles", async () => {
+    const kpuzzle = await loaders[n].kpuzzle();
+    const random = seeded(n);
+    const scrambles = [...ALL_MOVES.map((m) => [m]), ...Array.from({ length: 200 }, () => randomScramble(30, random))];
+    for (const scramble of scrambles) {
+      const mine = await toPattern(scrambled(n, scramble));
+      const theirs = kpuzzle.defaultPattern().applyAlg(scramble.join(" "));
+      expect(mine.patternData.CORNERS).toEqual(theirs.patternData.CORNERS);
+      expect(mine.patternData.EDGES).toEqual(theirs.patternData.EDGES);
+    }
+  });
+
+  it("accepts every reachable state", () => {
+    const random = seeded(10 + n);
+    for (let i = 0; i < 200; i++) {
+      expect(validate(scrambled(n, randomScramble(30, random)))).toEqual([]);
+    }
+  });
+
+  it("Learn Solve solves random states", () => {
+    const random = seeded(20 + n);
+    const lengths = [];
+    for (let i = 0; i < 300; i++) {
+      const scramble = randomScramble(30, random);
+      const state = scrambled(n, scramble);
+      const moves = learnSolve(state).flatMap((stage) => stage.steps.flatMap((s) => s.moves));
+      expect(isSolved(applyMoves(state, moves)), scramble.join(" ")).toBe(true);
+      lengths.push(moves.length);
+    }
+    const average = lengths.reduce((a, b) => a + b) / lengths.length;
+    console.log(`${n}x${n} learn: average ${average.toFixed(0)} moves, longest ${Math.max(...lengths)}`);
+  }, 600_000);
+
+  it("Short Solve solves random states", async () => {
+    const random = seeded(30 + n);
+    let longest = 0;
+    for (let i = 0; i < 30; i++) {
+      const scramble = randomScramble(30, random);
+      const state = scrambled(n, scramble);
+      const moves = await shortSolve(state);
+      expect(isSolved(applyMoves(state, moves)), scramble.join(" ")).toBe(true);
+      longest = Math.max(longest, moves.length);
+    }
+    console.log(`${n}x${n} short: longest ${longest} moves`);
+  }, 120_000);
+
+  it("needs no moves when already solved", async () => {
+    expect(await shortSolve(solvedState(n))).toEqual([]);
+    expect(learnSolve(solvedState(n)).flatMap((s) => s.steps)).toEqual([]);
+  });
+});
+
+describe("validation", () => {
+  const swap = (state, pairs) => {
+    const next = [...state];
+    for (const [a, b] of pairs) [next[a], next[b]] = [next[b], next[a]];
+    return next;
+  };
+  const rotate = (state, slot) => {
+    const next = [...state];
+    slot.forEach((index, j) => (next[index] = state[slot[(j + 1) % slot.length]]));
+    return next;
+  };
+
+  it("reports unpainted stickers and wrong colour counts", () => {
+    const state = solvedState(3);
+    state[0] = null;
+    expect(validate(state)[0]).toMatch(/not painted/);
+    state[0] = "R";
+    expect(validate(state)[0]).toMatch(/must be exactly 9/);
+  });
+
+  it.each([2, 3])("reports a twisted corner on %ix", (n) => {
+    expect(validate(rotate(solvedState(n), geometry(n).slots.corners[0]))[0]).toMatch(/corner is twisted/);
+  });
+
+  it("reports a flipped edge", () => {
+    expect(validate(rotate(solvedState(3), geometry(3).slots.edges[0]))[0]).toMatch(/edge is flipped/);
+  });
+
+  it("reports two swapped pieces", () => {
+    const [a, b] = geometry(3).slots.edges;
+    expect(validate(swap(solvedState(3), a.map((index, j) => [index, b[j]])))[0]).toMatch(/swapped/);
+  });
+
+  it("reports a corner that cannot exist", () => {
+    const [, right, front] = geometry(2).slots.corners[0];
+    expect(validate(swap(solvedState(2), [[right, front]])).join()).toMatch(/does not exist/);
+  });
+});
+
+describe("simplify", () => {
+  it("merges turns of the same face", () => {
+    expect(simplify(["U", "U", "R", "R'", "U2", "F"])).toEqual(["F"]);
+    expect(simplify(["U", "U2", "R"])).toEqual(["U'", "R"]);
+  });
+});

@@ -1,0 +1,106 @@
+<script setup>
+import { computed, ref } from "vue";
+import { COLORS, NORMALS, dot, geometry, sizeOf } from "../cube/model.js";
+
+const props = defineProps({
+  state: { type: Array, required: true },
+  // { move, progress } while a turn is animating, otherwise null.
+  turning: { type: Object, default: null },
+});
+
+const SIDE = 168;
+const FACING = {
+  U: "rotateX(90deg)",
+  D: "rotateX(-90deg)",
+  F: "",
+  B: "rotateY(180deg)",
+  R: "rotateY(90deg)",
+  L: "rotateY(-90deg)",
+};
+// CSS axis and direction of a clockwise quarter turn of each face.
+const SPIN = { U: ["Y", -1], D: ["Y", 1], R: ["X", 1], L: ["X", -1], F: ["Z", 1], B: ["Z", -1] };
+
+const spin = computed(() => {
+  if (!props.turning) return "";
+  const { move, progress } = props.turning;
+  const [axis, sign] = SPIN[move[0]];
+  const angle = move.endsWith("2") ? 180 : move.endsWith("'") ? -90 : 90;
+  return `rotate${axis}(${sign * angle * progress}deg)`;
+});
+
+const place = ([x, y, z], unit) => `translate3d(${x * unit}px, ${-y * unit}px, ${z * unit}px)`;
+
+const stickers = computed(() => {
+  const n = sizeOf(props.state);
+  const unit = SIDE / (2 * n);
+  return geometry(n).stickers.map((s, i) => {
+    const moving = props.turning && dot(s.pos, NORMALS[props.turning.move[0]]) === n - 1;
+    const centre = s.pos.map((v, axis) => v + s.normal[axis]);
+    return {
+      key: `${n}-${i}`,
+      style: {
+        width: `${SIDE / n}px`,
+        height: `${SIDE / n}px`,
+        margin: `${-unit}px`,
+        transform: `${moving ? spin.value : ""} ${place(centre, unit)} ${FACING[s.face]}`,
+      },
+      color: COLORS[props.state[i]].hex,
+    };
+  });
+});
+
+// Dark squares that hide the inside of the cube while a layer is turning.
+const caps = computed(() => {
+  if (!props.turning) return [];
+  const n = sizeOf(props.state);
+  const face = props.turning.move[0];
+  const cut = place(NORMALS[face].map((v) => v * (n - 2)), SIDE / (2 * n));
+  return [spin.value, ""].map((rotation) => ({
+    width: `${SIDE}px`,
+    height: `${SIDE}px`,
+    margin: `${-SIDE / 2}px`,
+    transform: `${rotation} ${cut} ${FACING[face]}`,
+  }));
+});
+
+// Drag to look around the cube.
+const view = ref({ pitch: -28, yaw: -38 });
+let last = null;
+
+function startDrag(event) {
+  last = [event.clientX, event.clientY];
+  event.currentTarget.setPointerCapture(event.pointerId);
+}
+function drag(event) {
+  if (!last) return;
+  const [x, y] = last;
+  view.value = {
+    pitch: Math.max(-90, Math.min(90, view.value.pitch - (event.clientY - y) * 0.6)),
+    yaw: view.value.yaw + (event.clientX - x) * 0.6,
+  };
+  last = [event.clientX, event.clientY];
+}
+const endDrag = () => (last = null);
+</script>
+
+<template>
+  <div class="stage">
+    <div
+      class="viewport"
+      role="img"
+      aria-label="3D view of the cube. Drag to look around."
+      @pointerdown="startDrag"
+      @pointermove="drag"
+      @pointerup="endDrag"
+      @pointercancel="endDrag"
+    >
+      <div class="cube" :style="{ transform: `rotateX(${view.pitch}deg) rotateY(${view.yaw}deg)` }">
+        <div v-for="(style, i) in caps" :key="`cap-${i}`" class="cap" :style="style" />
+        <div v-for="s in stickers" :key="s.key" class="tile" :style="s.style">
+          <span :style="{ background: s.color }" />
+        </div>
+      </div>
+    </div>
+    <button type="button" class="link" @click="view = { pitch: -28, yaw: -38 }">Reset view</button>
+  </div>
+</template>
