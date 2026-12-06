@@ -260,6 +260,9 @@ button.link {
 .cap {
   background: #111;
 }
+.tile.dim span {
+  filter: grayscale(0.9) brightness(0.5);
+}
 
 .now {
   min-height: 150px;
@@ -287,6 +290,9 @@ button.link {
 .note {
   font-size: 0.9rem;
   margin-bottom: 4px;
+}
+.case {
+  font-style: italic;
 }
 .moves {
   display: flex;

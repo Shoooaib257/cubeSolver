@@ -14,6 +14,7 @@ import { validate } from "../src/cube/validate.js";
 import { learnSolve } from "../src/cube/learn.js";
 import { shortSolve, toPattern } from "../src/cube/short.js";
 import { decode, encode } from "../src/cube/share.js";
+import { placeOf, whereIs, yellowCorners, yellowCross, yellowFace } from "../src/cube/cases.js";
 
 // Seeded so a failing scramble can be reproduced.
 function seeded(seed) {
@@ -155,5 +156,75 @@ describe("centres on a 3x3", () => {
     [state[4], state[13]] = [state[13], state[4]]; // swap the top and right centres
     expect(validate(state)[0]).toMatch(/top centre must be yellow/);
     expect(validate(solvedState(2))).toEqual([]);
+  });
+});
+
+describe("cases", () => {
+  const ALLOWED = {
+    "Yellow cross": [
+      "No top edge shows yellow on top: only the centre does (a dot).",
+      "Two top edges show yellow, next to each other (an L-shape).",
+      "Two top edges show yellow, opposite each other (a line).",
+    ],
+    "Yellow face": [
+      "No top corners show yellow on top.",
+      "One top corner shows yellow on top.",
+      "Two top corners show yellow on top.",
+    ],
+    "Yellow corners": [
+      "The top corners are in the right order; only a turn of the top layer is left.",
+      "After the best turn of the top layer, no corner is in place.",
+      "After the best turn of the top layer, one corner is in place.",
+      "After the best turn of the top layer, 2 corners are in place.",
+    ],
+    "Yellow edges": [
+      "One top edge is in place; the other three swap round.",
+      "No top edge is in place: two pairs of edges are swapped.",
+    ],
+  };
+
+  it.each([2, 3])("every %ix step has a Case and a piece to highlight, and the last-layer Cases are the known ones", (n) => {
+    const random = seeded(50 + n);
+    const seen = {};
+    for (let i = 0; i < 400; i++) {
+      const state = scrambled(n, randomScramble(30, random));
+      for (const stage of learnSolve(state)) {
+        for (const step of stage.steps) {
+          expect(step.case, `${stage.name}: ${step.note}`).toMatch(/^[A-Z].*\.$/);
+          expect(step.focus.length).toBeGreaterThan(0);
+          for (const piece of step.focus) expect(placeOf(state, piece).stickers.length).toBe(piece.length);
+          if (ALLOWED[stage.name]) (seen[stage.name] ??= new Set()).add(step.case);
+        }
+      }
+    }
+    for (const [stage, cases] of Object.entries(seen)) {
+      for (const text of cases) expect(ALLOWED[stage], `${stage}: ${text}`).toContain(text);
+    }
+    // A random cube hits every shape: a dot, an L and a line; zero, one and two yellow corners.
+    expect(seen["Yellow face"].size).toBe(3);
+    if (n === 3) expect(seen["Yellow cross"].size).toBe(3);
+  });
+
+  it("reads yellow on top from hand-built cubes", () => {
+    const geo = geometry(3);
+    const without = (slots, indices) => {
+      const state = solvedState(3);
+      for (const i of indices) state[slots[i][0]] = "F"; // no longer yellow on top
+      return state;
+    };
+    expect(yellowCross(without(geo.slots.edges, [0, 1, 2, 3]))).toMatch(/dot/);
+    expect(yellowCross(without(geo.slots.edges, [2, 3]))).toMatch(/L-shape/);
+    expect(yellowCross(without(geo.slots.edges, [1, 3]))).toMatch(/line/);
+    expect(yellowFace(without(geo.slots.corners, [0, 1, 2]))).toBe("One top corner shows yellow on top.");
+    expect(yellowFace(without(geo.slots.corners, [0, 1]))).toBe("Two top corners show yellow on top.");
+    expect(yellowCorners(applyMoves(solvedState(3), ["U"]))).toMatch(/right order/);
+  });
+
+  it("follows a piece as it moves", () => {
+    const solved = solvedState(3);
+    expect(whereIs(solved, "DF", "edge")).toBe("The white–green edge is in the bottom layer, its white sticker facing down.");
+    // F carries the bottom-front edge up the left side, so its white sticker points sideways.
+    expect(whereIs(applyMoves(solved, ["F"]), "DF", "edge")).toMatch(/middle layer.*sideways/);
+    expect(placeOf(applyMoves(solved, ["F"]), "DF").slot).toBe("FL");
   });
 });

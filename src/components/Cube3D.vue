@@ -6,6 +6,8 @@ const props = defineProps({
   state: { type: Array, required: true },
   // { move, progress } while a turn is animating, otherwise null.
   turning: { type: Object, default: null },
+  // Sticker indices to keep bright (the Highlight); everything else dims. Null: no dimming.
+  bright: { type: Set, default: null },
 });
 
 const SIDE = 168;
@@ -45,6 +47,7 @@ const stickers = computed(() => {
         transform: `${moving ? spin.value : ""} ${place(centre, unit)} ${FACING[s.face]}`,
       },
       color: COLORS[props.state[i]].hex,
+      dim: props.bright && !props.bright.has(i),
     };
   });
 });
@@ -96,7 +99,7 @@ const endDrag = () => (last = null);
     >
       <div class="cube" :style="{ transform: `rotateX(${view.pitch}deg) rotateY(${view.yaw}deg)` }">
         <div v-for="(style, i) in caps" :key="`cap-${i}`" class="cap" :style="style" />
-        <div v-for="s in stickers" :key="s.key" class="tile" :style="s.style">
+        <div v-for="s in stickers" :key="s.key" :class="['tile', { dim: s.dim }]" :style="s.style">
           <span :style="{ background: s.color }" />
         </div>
       </div>

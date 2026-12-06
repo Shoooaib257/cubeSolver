@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
 import { applyMoves, describeMove } from "../cube/model.js";
+import { placeOf } from "../cube/cases.js";
 import Cube3D from "./Cube3D.vue";
 
 const props = defineProps({
@@ -31,6 +32,12 @@ const position = ref(0);
 const playing = ref(false);
 const turning = shallowRef(null);
 const current = computed(() => moves[position.value]);
+
+// The pieces the current step is about stay bright, wherever they are right now.
+const bright = computed(() => {
+  const focus = current.value?.step.focus;
+  return focus && new Set(focus.flatMap((piece) => placeOf(states[position.value], piece).stickers));
+});
 
 let frame = null;
 let timer = null;
@@ -110,7 +117,7 @@ onBeforeUnmount(stop);
     <p v-if="!moves.length">This cube is already solved.</p>
 
     <template v-else>
-      <Cube3D :state="states[position]" :turning="turning" />
+      <Cube3D :state="states[position]" :turning="turning" :bright="bright" />
 
       <div class="now" aria-live="polite">
         <template v-if="current">
@@ -120,6 +127,7 @@ onBeforeUnmount(stop);
           <p v-if="current.stage.name" class="muted">
             <strong>{{ current.stage.name }}:</strong> {{ current.step.note }}
           </p>
+          <p v-if="current.step.case" class="case">{{ current.step.case }}</p>
         </template>
         <p v-else class="done">Solved!</p>
       </div>
@@ -148,6 +156,7 @@ onBeforeUnmount(stop);
         </template>
         <div v-for="(part, p) in stage.steps" :key="p" class="step">
           <p v-if="part.note" class="note">{{ part.note }}</p>
+          <p v-if="part.case" class="note case">{{ part.case }}</p>
           <div class="moves">
             <button
               v-for="item in part.items"

@@ -1,7 +1,8 @@
 // Learn Solve: the beginner layer-by-layer method. Each Stage allows only the
 // algorithms a beginner would use, and a breadth-first search picks which of them
 // to apply, in what order, to reach the Stage's goal.
-import { ALL_MOVES, COLORS, CORNERS, EDGES, geometry, parseMoves, simplify, sizeOf, applyMoves } from "./model.js";
+import { ALL_MOVES, CORNERS, EDGES, geometry, parseMoves, simplify, sizeOf, applyMoves } from "./model.js";
+import { middleEdge, named, placeOf, whereIs, yellowCorners, yellowCross, yellowEdges, yellowFace } from "./cases.js";
 
 const TOP = ["U", "U'", "U2"].map((m) => [m]);
 
@@ -29,8 +30,6 @@ const EDGE_CYCLE = "R U' R U R U R U' R' U' R2";
 const RIGHT_INSERT = "U R U' R' U' F' U F";
 const LEFT_INSERT = "U' L' U L U F U' F'";
 
-const named = (piece) => [...piece].map((f) => COLORS[f].name).join("–");
-
 const FIRST_CORNERS = ["DRF", "DBR", "DLB", "DFL"];
 const TOP_CORNERS = CORNERS.slice(0, 4);
 const TOP_EDGES = EDGES.slice(0, 4);
@@ -38,12 +37,15 @@ const TOP_EDGES = EDGES.slice(0, 4);
 const home = (piece) => ({ piece, goal: "home" });
 const yellowUp = (piece) => ({ piece, goal: "yellowUp" });
 
-// A Stage is a list of searches. Each search lists everything that must be true afterwards.
-function onePieceAtATime(pieces, already, macrosFor, kind) {
+// A Stage is a list of searches. Each search lists everything that must be true afterwards,
+// the pieces to highlight (`focus`), and how to describe the Case it starts from.
+function onePieceAtATime(pieces, already, macrosFor, kind, explain = (state, piece) => whereIs(state, piece, kind)) {
   return pieces.map((piece, i) => ({
     note: `Place the ${named(piece)} ${kind}.`,
     targets: [...already, ...pieces.slice(0, i + 1)].map(home),
     macros: macrosFor(i),
+    focus: [piece],
+    explain: (state) => explain(state, piece),
   }));
 }
 
@@ -84,6 +86,7 @@ function stagesFor(n) {
         [...crossEdges, ...FIRST_CORNERS],
         () => [...TOP, ...fromEverySide(RIGHT_INSERT), ...fromEverySide(LEFT_INSERT)],
         "edge",
+        middleEdge,
       ),
     });
     stages.push({
@@ -95,6 +98,8 @@ function stagesFor(n) {
           note: "Turn all four top edges yellow side up.",
           targets: TOP_EDGES.map(yellowUp),
           macros: [...TOP, ...fromEverySide(CROSS_ALG)],
+          focus: TOP_EDGES,
+          explain: yellowCross,
         },
       ],
     });
@@ -109,6 +114,8 @@ function stagesFor(n) {
         note: "Turn all four top corners yellow side up.",
         targets: [...(n === 3 ? TOP_EDGES : []), ...TOP_CORNERS].map(yellowUp),
         macros: [...TOP, ...fromEverySide(SUNE)],
+        focus: TOP_CORNERS,
+        explain: yellowFace,
       },
     ],
   });
@@ -122,6 +129,8 @@ function stagesFor(n) {
         note: "Put each top corner where it belongs.",
         targets: TOP_CORNERS.map(home),
         macros: [...TOP, ...fromEverySide(CORNER_CYCLE)],
+        focus: TOP_CORNERS,
+        explain: yellowCorners,
       },
     ],
   });
@@ -136,6 +145,8 @@ function stagesFor(n) {
           note: "Put each top edge where it belongs.",
           targets: [...TOP_CORNERS, ...TOP_EDGES].map(home),
           macros: [...TOP, ...fromEverySide(EDGE_CYCLE)],
+          focus: TOP_EDGES,
+          explain: yellowEdges,
         },
       ],
     });
@@ -143,19 +154,12 @@ function stagesFor(n) {
   return stages;
 }
 
-// Where a piece's defining sticker sits now.
-function locate(state, slots, piece) {
-  const wanted = [...piece].sort().join("");
-  const slot = slots.find((s) => s.map((i) => state[i]).sort().join("") === wanted);
-  return slot.find((i) => state[i] === piece[0]);
-}
-
 // Breadth-first search that follows only the stickers named in the targets.
 function search(state, { targets, macros }) {
   const geo = geometry(sizeOf(state));
   const slotsOf = (piece) => (piece.length === 3 ? geo.slots.corners : geo.slots.edges);
 
-  const start = targets.map(({ piece }) => locate(state, slotsOf(piece), piece));
+  const start = targets.map(({ piece }) => placeOf(state, piece).main);
   // "home" needs the piece in its place; "yellowUp" only needs its yellow sticker on top.
   const done = targets.map(({ piece, goal }) => {
     const homeIndex = slotsOf(piece)[(piece.length === 3 ? CORNERS : EDGES).indexOf(piece)][0];
@@ -188,15 +192,16 @@ function search(state, { targets, macros }) {
   throw new Error("No way to reach this stage; the cube state is not valid.");
 }
 
-// state must be valid. Returns Stages: { name, goal, tip, steps: [{ note, moves }] }.
+// state must be valid. Returns Stages: { name, goal, tip, steps: [{ note, case, focus, moves }] }.
 export function learnSolve(state) {
   let current = state;
   return stagesFor(sizeOf(state)).map(({ name, goal, tip, searches }) => {
     const steps = [];
     for (const step of searches) {
       const moves = simplify(search(current, step));
+      const description = step.explain(current); // the Case, before the moves change anything
       current = applyMoves(current, moves);
-      if (moves.length) steps.push({ note: step.note, moves });
+      if (moves.length) steps.push({ note: step.note, case: description, focus: step.focus, moves });
     }
     return { name, goal, tip, steps };
   });
