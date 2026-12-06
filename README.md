@@ -1,6 +1,6 @@
 # Cube Solver
 
-A website that solves 2x2 and 3x3 cubes. Paint the stickers, pick a Short Solve or a Learn Solve, and follow the moves on a 3D cube. Everything runs in the browser.
+A website that solves 2x2 and 3x3 cubes. Paint the stickers, pick a Short Solve or a Learn Solve, and follow the moves on a 3D cube. You can also type a scramble instead of painting, and copy the moves or a share link (the link holds the cube and solve kind, never the moves). Everything runs in the browser.
 
 ## Run it
 

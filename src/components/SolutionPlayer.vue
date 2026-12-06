@@ -7,6 +7,7 @@ const props = defineProps({
   state: { type: Array, required: true },
   // [{ name?, goal?, tip?, steps: [{ note?, moves }] }]
   stages: { type: Array, required: true },
+  link: { type: String, required: true },
 });
 
 // One flat list of moves, each remembering where it came from.
@@ -83,6 +84,17 @@ function play() {
   next();
 }
 
+const copied = ref("");
+async function copy(text, what) {
+  try {
+    await navigator.clipboard.writeText(text);
+    copied.value = what;
+  } catch {
+    copied.value = "failed";
+  }
+  setTimeout(() => (copied.value = ""), 2000);
+}
+
 function jump(to) {
   stop();
   position.value = to;
@@ -118,6 +130,14 @@ onBeforeUnmount(stop);
         <button type="button" class="primary" @click="play">{{ playing ? "Pause" : "Play" }}</button>
         <button type="button" :disabled="position === moves.length" @click="step(1)">Next</button>
       </div>
+
+      <div class="controls">
+        <button type="button" @click="copy(moves.map((m) => m.move).join(' '), 'moves')">
+          {{ copied === "moves" ? "Copied!" : "Copy moves" }}
+        </button>
+        <button type="button" @click="copy(link, 'link')">{{ copied === "link" ? "Copied!" : "Copy link" }}</button>
+      </div>
+      <p v-if="copied === 'failed'" class="errors" role="alert">Your browser blocked copying.</p>
 
       <div v-for="(stage, s) in groups" :key="s" class="stage-block">
         <template v-if="stage.name">

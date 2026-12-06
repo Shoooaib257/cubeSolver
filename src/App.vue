@@ -1,7 +1,8 @@
 <script setup>
-import { computed, reactive, ref, shallowRef, watch } from "vue";
-import { COLORS, FACES, applyMoves, randomScramble, solvedState } from "./cube/model.js";
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from "vue";
+import { ALL_MOVES, COLORS, FACES, applyMoves, parseMoves, randomScramble, solvedState } from "./cube/model.js";
 import { validate } from "./cube/validate.js";
+import { decode, encode } from "./cube/share.js";
 import { learnSolve } from "./cube/learn.js";
 import CubeNet from "./components/CubeNet.vue";
 import SolutionPlayer from "./components/SolutionPlayer.vue";
@@ -43,6 +44,16 @@ const clear = () => setPainting(blank(size.value));
 const fillSolved = () => setPainting(solvedState(size.value));
 const scramble = () => setPainting(applyMoves(solvedState(size.value), randomScramble()));
 
+const typed = ref("");
+function useTyped() {
+  // Phones and chat apps turn ' into a curly quote.
+  const moves = parseMoves(typed.value.replaceAll("’", "'"));
+  const bad = moves.filter((move) => !ALL_MOVES.includes(move));
+  if (!bad.length) return setPainting(applyMoves(solvedState(size.value), moves));
+  forget();
+  errors.value = [`Not a move: ${bad.join(" ")}. Use U R F D L B, each with ' or 2 if needed.`];
+}
+
 async function solve() {
   forget();
   const painted = [...state.value];
@@ -60,7 +71,7 @@ async function solve() {
       const { shortSolve } = await import("./cube/short.js");
       stages = [{ steps: [{ moves: await shortSolve(painted) }] }];
     }
-    if (mine === request) solution.value = { id: mine, state: painted, stages };
+    if (mine === request) solution.value = { id: mine, state: painted, stages, mode: mode.value };
   } catch (error) {
     console.error(error);
     if (mine === request) errors.value = ["The solver failed. Reload the page and try again."];
@@ -68,6 +79,28 @@ async function solve() {
     if (mine === request) solving.value = false;
   }
 }
+
+const link = computed(
+  () => solution.value && `${location.origin}${location.pathname}#${encode(solution.value.state, solution.value.mode)}`,
+);
+
+// A Share Link opens with its cube painted and solved, whether it loads the page or is
+// pasted into a tab that already has it open. Drop it from the address afterwards so a
+// reload does not bring back an old cube.
+async function openLink() {
+  const shared = decode(location.hash);
+  if (!shared) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  size.value = shared.size;
+  mode.value = shared.mode;
+  paintings[shared.size] = shared.state;
+  await nextTick(); // let the size and mode watcher clear the old answer first
+  solve();
+}
+onMounted(() => {
+  openLink();
+  window.addEventListener("hashchange", openLink);
+});
 </script>
 
 <template>
@@ -125,6 +158,18 @@ async function solve() {
         <button type="button" @click="clear">Clear</button>
       </div>
 
+      <form class="scramble" @submit.prevent="useTyped">
+        <input
+          v-model="typed"
+          aria-label="Scramble moves"
+          placeholder="Type a scramble: R U R' F2 D L'"
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit">Use scramble</button>
+      </form>
+
       <fieldset class="modes">
         <legend>Kind of solution</legend>
         <label>
@@ -146,7 +191,13 @@ async function solve() {
       </ul>
     </section>
 
-    <SolutionPlayer v-if="solution" :key="solution.id" :state="solution.state" :stages="solution.stages" />
+    <SolutionPlayer
+      v-if="solution"
+      :key="solution.id"
+      :state="solution.state"
+      :stages="solution.stages"
+      :link="link"
+    />
     <section v-else class="card placeholder">
       <p>Your solution will appear here.</p>
       <p class="muted">

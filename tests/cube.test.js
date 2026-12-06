@@ -13,6 +13,7 @@ import {
 import { validate } from "../src/cube/validate.js";
 import { learnSolve } from "../src/cube/learn.js";
 import { shortSolve, toPattern } from "../src/cube/short.js";
+import { decode, encode } from "../src/cube/share.js";
 
 // Seeded so a failing scramble can be reproduced.
 function seeded(seed) {
@@ -130,5 +131,29 @@ describe("simplify", () => {
   it("merges turns of the same face", () => {
     expect(simplify(["U", "U", "R", "R'", "U2", "F"])).toEqual(["F"]);
     expect(simplify(["U", "U2", "R"])).toEqual(["U'", "R"]);
+  });
+});
+
+describe("share links", () => {
+  it.each([2, 3])("round-trips a %ix cube", (n) => {
+    const state = scrambled(n, randomScramble(30, seeded(40 + n)));
+    expect(decode(encode(state, "learn"))).toEqual({ size: n, mode: "learn", state });
+    expect(decode(`#${encode(state, "short")}`).mode).toBe("short");
+  });
+
+  it("ignores anything that is not a link we made", () => {
+    const good = encode(solvedState(3), "short");
+    for (const bad of ["", "#", "#hello", "#4s-UUUU", `#${good.slice(0, -1)}`, `#${good}U`, "#3x-" + good.slice(3), "#2s-UUUUUURRRRRRFFFFFFDDDDDDLLLLLLBBBBBX"]) {
+      expect(decode(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe("centres on a 3x3", () => {
+  it("must stay put", () => {
+    const state = solvedState(3);
+    [state[4], state[13]] = [state[13], state[4]]; // swap the top and right centres
+    expect(validate(state)[0]).toMatch(/top centre must be yellow/);
+    expect(validate(solvedState(2))).toEqual([]);
   });
 });

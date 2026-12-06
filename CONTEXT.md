@@ -42,3 +42,17 @@ A named part of a Learn Solve with its own goal, such as the first layer.
 
 **Playback**:
 Showing a Solution on a 3D Cube, one Move at a time.
+
+**Case**:
+The recognisable situation a Learn Solve step starts from, named so a beginner can spot it, such as "yellow line" or "corner on top, white facing right". Worked out from the Cube State before the step, not from the Moves chosen.
+_Avoid_: Pattern, scenario
+
+**Highlight**:
+Keeping the Stickers a Case talks about bright on the 3D Cube while the rest dim.
+
+**Scramble**:
+Moves typed or pasted by the person that turn a solved Cube into the Cube State to solve. Only the six face turns with ' and 2 are accepted.
+_Avoid_: Input moves
+
+**Share Link**:
+A page address that carries a Cube State and the kind of Solution, and opens with the Cube painted and the Solution ready. It never carries the Solution itself.

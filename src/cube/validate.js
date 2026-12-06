@@ -49,6 +49,14 @@ export function validate(state) {
       errors.push(`There are ${count} ${COLORS[face].name} stickers; there must be exactly ${n * n}.`);
     }
   }
+  // Centres never move, so on a 3x3 each must match its face (a link could say otherwise).
+  if (n === 3) {
+    FACES.forEach((face, f) => {
+      if (state[f * 9 + 4] !== face) {
+        errors.push(`The ${SIDES[face]} centre must be ${COLORS[face].name}: centres never move.`);
+      }
+    });
+  }
   if (errors.length) return errors;
 
   const { corners, edges } = toPieces(state);
