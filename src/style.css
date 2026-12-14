@@ -1,24 +1,37 @@
+/* Neutral graphite ramp; the accent marks only the selection, the hint and the current stage. */
 :root {
   color-scheme: light dark;
-  --bg: #f3f4f6;
+  --bg: #fafafa;
   --card: #ffffff;
-  --text: #17191d;
-  --muted: #5d6470;
-  --line: #d6d9df;
-  --accent: #2f5bea;
-  --danger: #b3261e;
-  font-family: system-ui, sans-serif;
+  --raised: #f4f4f5;
+  --text: #171717;
+  --text-2: #525252;
+  --muted: #737373;
+  --line: rgb(23 23 23 / 0.1);
+  --accent: #1d4ed8;
+  --primary: #171717;
+  --primary-hover: #2e2e2e;
+  --on-primary: #ffffff;
+  --danger: #dc2626;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.45;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121418;
-    --card: #1b1e24;
-    --text: #eceef2;
-    --muted: #a0a7b4;
-    --line: #343944;
-    --accent: #7c9bff;
-    --danger: #ff8a80;
+    --bg: #141415;
+    --card: #19191b;
+    --raised: #232325;
+    --text: #ededed;
+    --text-2: #a1a1a6;
+    --muted: #85858b;
+    --line: rgb(237 237 237 / 0.1);
+    --accent: #6ea8fe;
+    --primary: #ededed;
+    --primary-hover: #ffffff;
+    --on-primary: #141415;
+    --danger: #e5484d;
   }
 }
 
@@ -31,25 +44,40 @@ body {
   color: var(--text);
 }
 #app {
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 16px;
+}
+@media (min-width: 768px) {
+  #app {
+    padding: 24px 32px;
+  }
 }
 header {
   text-align: center;
 }
 h1 {
   margin: 8px 0 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
 }
 h2,
 h3 {
   margin: 0 0 4px;
+  font-weight: 600;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3 {
+  font-size: 1rem;
 }
 p {
   margin: 8px 0;
 }
 .muted {
-  color: var(--muted);
+  color: var(--text-2);
 }
 
 main {
@@ -77,21 +105,36 @@ button {
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+button:hover:not(:disabled) {
+  background: var(--raised);
+}
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-button:focus-visible {
+button:focus-visible,
+input:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
 button.primary,
 .toggle button[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-  font-weight: 600;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
+}
+button.primary:hover:not(:disabled),
+.toggle button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 button.link {
   border: 0;
@@ -112,7 +155,7 @@ button.link {
 .palette {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   margin: 12px 0;
 }
 @media (max-width: 480px) {
@@ -124,7 +167,7 @@ button.link {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 2px;
+  padding: 8px 4px;
   text-transform: capitalize;
 }
 .swatch small {
@@ -136,8 +179,8 @@ button.link {
   box-shadow: 0 0 0 2px var(--accent);
 }
 .dot {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
   border: 1px solid #0004;
 }
@@ -149,7 +192,7 @@ button.link {
     ". U . ."
     "L F R B"
     ". D . .";
-  gap: 6px;
+  gap: 8px;
   max-width: 420px;
   margin: 0 auto 12px;
 }
@@ -173,6 +216,9 @@ button.link {
   padding: 0;
   border: 0;
   border-radius: 3px;
+}
+.sticker:hover:not(:disabled) {
+  filter: brightness(1.12);
 }
 .sticker.empty {
   background: #8a8f99;
@@ -265,44 +311,45 @@ button.link {
 }
 
 .now {
-  min-height: 150px;
+  min-height: 152px;
 }
 .counter {
   color: var(--muted);
   margin: 0;
 }
 .big-move {
-  font-size: 2.4rem;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 2.5rem;
+  font-weight: 500;
+  line-height: 1.1;
   margin: 0;
 }
 .done {
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-size: 1.5rem;
+  font-weight: 600;
   padding-top: 40px;
 }
 .stage-block {
   text-align: left;
   border-top: 1px solid var(--line);
-  margin-top: 14px;
-  padding-top: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
 }
 .note {
   font-size: 0.9rem;
   margin-bottom: 4px;
-}
-.case {
-  font-style: italic;
 }
 .moves {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
+/* Moves are keycaps: mono, with a thicker bottom edge. */
 .move {
   min-width: 40px;
-  padding: 4px 6px;
-  font-family: ui-monospace, monospace;
+  padding: 4px 8px;
+  font-family: var(--mono);
+  border-bottom-width: 2px;
 }
 .move.past {
   opacity: 0.45;
@@ -310,5 +357,41 @@ button.link {
 .move.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.pad .move {
+  min-width: 0;
+}
+.hint {
+  color: var(--accent);
+  font-weight: 500;
+}
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.speed input {
+  width: 96px;
+}
+.controls button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.stage-block.here {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }

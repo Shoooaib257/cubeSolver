@@ -56,3 +56,7 @@ _Avoid_: Input moves
 
 **Share Link**:
 A page address that carries a Cube State and the kind of Solution, and opens with the Cube painted and the Solution ready. It never carries the Solution itself.
+
+**Practice**:
+Playback of a Learn Solve where the person picks each Move themselves and the Cube turns only when they are right. The Moves are hidden until answered, and the score counts Moves right on the first try.
+_Avoid_: Quiz, test

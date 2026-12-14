@@ -4,6 +4,7 @@ import { ALL_MOVES, COLORS, FACES, applyMoves, parseMoves, randomScramble, solve
 import { validate } from "./cube/validate.js";
 import { decode, encode } from "./cube/share.js";
 import { learnSolve } from "./cube/learn.js";
+import Cube3D from "./components/Cube3D.vue";
 import CubeNet from "./components/CubeNet.vue";
 import SolutionPlayer from "./components/SolutionPlayer.vue";
 
@@ -199,6 +200,7 @@ onMounted(() => {
       :link="link"
     />
     <section v-else class="card placeholder">
+      <Cube3D :state="solvedState(size)" />
       <p>Your solution will appear here.</p>
       <p class="muted">
         Moves: <strong>U D R L F B</strong> mean top, bottom, right, left, front, back. A letter alone is a
