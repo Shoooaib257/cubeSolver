@@ -6,7 +6,10 @@ import {
   applyMoves,
   geometry,
   isSolved,
+  inverse,
+  invert,
   randomScramble,
+  seeded,
   simplify,
   solvedState,
 } from "../src/cube/model.js";
@@ -14,17 +17,8 @@ import { validate } from "../src/cube/validate.js";
 import { learnSolve } from "../src/cube/learn.js";
 import { shortSolve, toPattern } from "../src/cube/short.js";
 import { decode, encode } from "../src/cube/share.js";
-import { placeOf, whereIs, yellowCorners, yellowCross, yellowFace } from "../src/cube/cases.js";
-
-// Seeded so a failing scramble can be reproduced.
-function seeded(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { dailyNumber, dailyScramble, nextStreak, resultText } from "../src/cube/daily.js";
+import { LAST_LAYER_CASES, placeOf, whereIs, yellowCorners, yellowCross, yellowFace } from "../src/cube/cases.js";
 
 const scrambled = (n, scramble) => applyMoves(solvedState(n), scramble);
 const loaders = { 2: cube2x2x2, 3: cube3x3x3 };
@@ -160,29 +154,6 @@ describe("centres on a 3x3", () => {
 });
 
 describe("cases", () => {
-  const ALLOWED = {
-    "Yellow cross": [
-      "No top edge shows yellow on top: only the centre does (a dot).",
-      "Two top edges show yellow, next to each other (an L-shape).",
-      "Two top edges show yellow, opposite each other (a line).",
-    ],
-    "Yellow face": [
-      "No top corners show yellow on top.",
-      "One top corner shows yellow on top.",
-      "Two top corners show yellow on top.",
-    ],
-    "Yellow corners": [
-      "The top corners are in the right order; only a turn of the top layer is left.",
-      "After the best turn of the top layer, no corner is in place.",
-      "After the best turn of the top layer, one corner is in place.",
-      "After the best turn of the top layer, 2 corners are in place.",
-    ],
-    "Yellow edges": [
-      "One top edge is in place; the other three swap round.",
-      "No top edge is in place: two pairs of edges are swapped.",
-    ],
-  };
-
   it.each([2, 3])("every %ix step has a Case and a piece to highlight, and the last-layer Cases are the known ones", (n) => {
     const random = seeded(50 + n);
     const seen = {};
@@ -193,16 +164,19 @@ describe("cases", () => {
           expect(step.case, `${stage.name}: ${step.note}`).toMatch(/^[A-Z].*\.$/);
           expect(step.focus.length).toBeGreaterThan(0);
           for (const piece of step.focus) expect(placeOf(state, piece).stickers.length).toBe(piece.length);
-          if (ALLOWED[stage.name]) (seen[stage.name] ??= new Set()).add(step.case);
+          if (LAST_LAYER_CASES[stage.name]) (seen[stage.name] ??= new Set()).add(step.case);
         }
       }
     }
     for (const [stage, cases] of Object.entries(seen)) {
-      for (const text of cases) expect(ALLOWED[stage], `${stage}: ${text}`).toContain(text);
+      for (const text of cases) expect(LAST_LAYER_CASES[stage], `${stage}: ${text}`).toContain(text);
     }
     // A random cube hits every shape: a dot, an L and a line; zero, one and two yellow corners.
     expect(seen["Yellow face"].size).toBe(3);
-    if (n === 3) expect(seen["Yellow cross"].size).toBe(3);
+    // On a 3x3 every listed Case really happens, so the drill offers no impossible answer.
+    if (n === 3) {
+      for (const [stage, cases] of Object.entries(LAST_LAYER_CASES)) expect(seen[stage].size, stage).toBe(cases.length);
+    }
   });
 
   it("reads yellow on top from hand-built cubes", () => {
@@ -226,5 +200,51 @@ describe("cases", () => {
     // F carries the bottom-front edge up the left side, so its white sticker points sideways.
     expect(whereIs(applyMoves(solved, ["F"]), "DF", "edge")).toMatch(/middle layer.*sideways/);
     expect(placeOf(applyMoves(solved, ["F"]), "DF").slot).toBe("FL");
+  });
+});
+
+describe("undoing moves", () => {
+  it("inverts single moves and whole scrambles", () => {
+    expect(["R", "R'", "R2"].map(inverse)).toEqual(["R'", "R", "R2"]);
+    const random = seeded(7);
+    for (let i = 0; i < 50; i++) {
+      const moves = randomScramble(30, random);
+      expect(isSolved(applyMoves(applyMoves(solvedState(3), moves), invert(moves)))).toBe(true);
+    }
+  });
+
+  it.each([2, 3])("gives moves that set up the exact %ix cube on a real one", async (n) => {
+    const random = seeded(60 + n);
+    for (let i = 0; i < 10; i++) {
+      const state = scrambled(n, randomScramble(30, random));
+      expect(applyMoves(solvedState(n), invert(await shortSolve(state)))).toEqual(state);
+    }
+  }, 60_000);
+});
+
+describe("cube of the day", () => {
+  it("numbers days by the calendar date", () => {
+    expect(dailyNumber(new Date(2026, 11, 1, 0, 1))).toBe(1);
+    expect(dailyNumber(new Date(2026, 11, 1, 23, 59))).toBe(1);
+    expect(dailyNumber(new Date(2027, 0, 1))).toBe(32);
+  });
+
+  it("gives the same scramble for a day and another the next", () => {
+    expect(dailyScramble(16)).toEqual(dailyScramble(16));
+    expect(dailyScramble(16)).not.toEqual(dailyScramble(17));
+  });
+
+  it("counts a streak of days in a row", () => {
+    expect(nextStreak(null, 5)).toBe(1);
+    expect(nextStreak({ last: 4, streak: 3 }, 5)).toBe(4);
+    expect(nextStreak({ last: 5, streak: 3 }, 5)).toBe(3);
+    expect(nextStreak({ last: 2, streak: 3 }, 5)).toBe(1);
+  });
+
+  it("writes a result that shows no moves", () => {
+    const stages = [{ right: 8, total: 8 }, { right: 6, total: 8 }, { right: 1, total: 8 }, { right: 0, total: 0 }];
+    expect(resultText(16, stages, "https://example.test/#daily")).toBe(
+      "Cube #16 · 15/24 first try\n🟩🟨⬜\nhttps://example.test/#daily",
+    );
   });
 });

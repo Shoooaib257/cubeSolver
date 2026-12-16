@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import { ALL_MOVES, FACES, SIDES, applyMoves, describeMove, geometry, sizeOf } from "../cube/model.js";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { ALL_MOVES, FACES, SIDES, applyMoves, describeMove, geometry, inverse, invert, sizeOf } from "../cube/model.js";
 import { placeOf } from "../cube/cases.js";
+import { nextStreak, resultText } from "../cube/daily.js";
 import Cube3D from "./Cube3D.vue";
 
 const props = defineProps({
@@ -9,16 +10,18 @@ const props = defineProps({
   // [{ name?, goal?, tip?, steps: [{ note?, moves }] }]
   stages: { type: Array, required: true },
   link: { type: String, required: true },
+  // The Cube of the Day number, or null for any other cube.
+  daily: { type: Number, default: null },
 });
 
 // One flat list of moves, each remembering where it came from.
 const moves = [];
-const groups = props.stages.map((stage) => ({
+const groups = props.stages.map((stage, s) => ({
   ...stage,
   steps: stage.steps.map((step) => ({
     ...step,
     items: step.moves.map((move) => {
-      moves.push({ move, stage, step });
+      moves.push({ move, stage, step, s });
       return { move, index: moves.length - 1 };
     }),
   })),
@@ -66,8 +69,8 @@ function animate(direction, then) {
   if (target < 0 || target > moves.length) return stop();
 
   let { move } = moves[Math.min(position.value, target)];
-  // Going back plays the opposite turn.
-  if (direction < 0 && !move.endsWith("2")) move = move.endsWith("'") ? move[0] : `${move}'`;
+  if (direction < 0) move = inverse(move); // going back plays the opposite turn
+  say(move);
 
   const duration = (move.endsWith("2") ? 650 : 420) / speed.value;
   let start = null;
@@ -98,20 +101,56 @@ function play() {
   playing.value = true;
   const next = () => {
     if (position.value === moves.length) return stop();
-    animate(1, () => (timer = setTimeout(next, 250 / speed.value)));
+    animate(1, () => pause(next));
   };
   next();
 }
 
+// Between moves in Playback, wait long enough to finish reading the last one out.
+function pause(then) {
+  timer = setTimeout(() => (aloud.value && speechSynthesis.speaking ? pause(then) : then()), 250 / speed.value);
+}
+
+const canSpeak = "speechSynthesis" in window;
+const aloud = ref(false);
+function say(move) {
+  // In Practice the spoken Move would give the answer away.
+  if (!aloud.value || practice.value) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(describeMove(move).split(",")[0]));
+}
+
+const follow = ref(false);
+const facing = computed(() => {
+  if (!follow.value || practice.value) return null;
+  return (turning.value?.move ?? current.value?.move)?.[0] ?? null;
+});
+
+// Moves that turn a solved real cube into this one: the Short Solve backwards.
+const setup = ref("");
+const settingUp = ref(false);
+async function showSetup() {
+  settingUp.value = true;
+  try {
+    const { shortSolve } = await import("../cube/short.js");
+    setup.value = invert(await shortSolve(props.state)).join(" ");
+  } catch (error) {
+    console.error(error);
+    setup.value = "";
+  }
+  settingUp.value = false;
+}
+
 // Practice: the person picks each move; the cube only turns when they are right.
 const learn = props.stages.some((stage) => stage.name);
-const practice = ref(false);
-const firstTry = ref(0);
+const practice = ref(props.daily !== null);
+const rights = ref(props.stages.map(() => 0)); // Moves right first time, per Stage
+const firstTry = computed(() => rights.value.reduce((a, b) => a + b, 0));
 const misses = ref(0); // wrong guesses at the current move
 const hint = ref("");
 
 function resetPractice() {
-  firstTry.value = 0;
+  rights.value = props.stages.map(() => 0);
   misses.value = 0;
   hint.value = "";
 }
@@ -126,7 +165,7 @@ function setPractice(on) {
 function answer(move) {
   if (!current.value || locked) return;
   if (move === current.value.move) {
-    if (!misses.value) firstTry.value++;
+    if (!misses.value) rights.value[current.value.s]++;
     misses.value = 0;
     hint.value = "";
     locked = true;
@@ -136,6 +175,35 @@ function answer(move) {
     hint.value = misses.value < 2 ? "Not that one. Look at the case again and try another." : `Not quite. The move is ${current.value.move}.`;
   }
 }
+
+// Only the first finish of a day counts: its result and streak are kept in the browser.
+const STORE = "cube-of-the-day";
+const result = ref(null);
+function finishDaily() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(STORE));
+  } catch {
+    // Private windows may block storage; the result still shows.
+  }
+  if (saved?.last !== props.daily) {
+    const stages = props.stages.map((stage, s) => ({
+      right: rights.value[s],
+      total: stage.steps.reduce((n, step) => n + step.moves.length, 0),
+    }));
+    const url = `${location.origin}${location.pathname}#daily`;
+    saved = { last: props.daily, streak: nextStreak(saved, props.daily), text: resultText(props.daily, stages, url) };
+    try {
+      localStorage.setItem(STORE, JSON.stringify(saved));
+    } catch {
+      // As above.
+    }
+  }
+  result.value = saved;
+}
+watch(position, (at) => {
+  if (props.daily !== null && practice.value && at === moves.length) finishDaily();
+});
 
 const copied = ref("");
 async function copy(text, what) {
@@ -154,7 +222,7 @@ function jump(to) {
   if (practice.value) {
     misses.value = 0;
     hint.value = "";
-    if (to === 0) firstTry.value = 0;
+    if (to === 0) resetPractice();
   }
 }
 
@@ -172,17 +240,18 @@ onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
   stop();
+  if (canSpeak) speechSynthesis.cancel();
 });
 </script>
 
 <template>
   <section class="card solution">
-    <h2>Solution · {{ moves.length }} moves</h2>
+    <h2>{{ daily === null ? "Solution" : `Cube of the Day #${daily}` }} · {{ moves.length }} moves</h2>
 
     <p v-if="!moves.length">This cube is already solved.</p>
 
     <template v-else>
-      <Cube3D :state="states[position]" :turning="turning" :bright="bright" />
+      <Cube3D :state="states[position]" :turning="turning" :bright="bright" :facing="facing" />
 
       <div class="now" aria-live="polite">
         <template v-if="current">
@@ -207,6 +276,12 @@ onBeforeUnmount(() => {
         <template v-else>
           <p class="done">Solved</p>
           <p v-if="practice">{{ firstTry }} of {{ moves.length }} moves right first time.</p>
+          <template v-if="practice && result">
+            <p class="result">{{ result.text.split("\n")[0] }} · streak {{ result.streak }}</p>
+            <button type="button" class="primary" @click="copy(result.text, 'result')">
+              {{ copied === "result" ? "Copied" : "Copy result" }}
+            </button>
+          </template>
         </template>
       </div>
 
@@ -235,12 +310,25 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="controls">
+        <label v-if="canSpeak" class="check"><input v-model="aloud" type="checkbox" /> Read moves aloud</label>
+        <label class="check"><input v-model="follow" type="checkbox" /> Follow the moving face</label>
+      </div>
+
+      <div class="controls">
         <button type="button" @click="copy(moves.map((m) => m.move).join(' '), 'moves')">
           {{ copied === "moves" ? "Copied" : "Copy moves" }}
         </button>
         <button type="button" @click="copy(link, 'link')">{{ copied === "link" ? "Copied" : "Copy link" }}</button>
       </div>
       <p v-if="copied === 'failed'" class="errors" role="alert">Your browser blocked copying.</p>
+
+      <button v-if="!setup" type="button" class="link" :disabled="settingUp" @click="showSetup">
+        {{ settingUp ? "Searching…" : "Set up a real cube" }}
+      </button>
+      <p v-else class="setup">
+        Start from a solved cube, yellow on top and green facing you, then do:
+        <strong>{{ setup }}</strong>
+      </p>
 
       <div
         v-for="(stage, s) in groups"

@@ -51,7 +51,7 @@ _Avoid_: Pattern, scenario
 Keeping the Stickers a Case talks about bright on the 3D Cube while the rest dim.
 
 **Scramble**:
-Moves typed or pasted by the person that turn a solved Cube into the Cube State to solve. Only the six face turns with ' and 2 are accepted.
+Moves that turn a solved Cube into the Cube State to solve, whether typed by the person, chosen at random or worked out by the site. Typed Scrambles accept only the six face turns with ' and 2.
 _Avoid_: Input moves
 
 **Share Link**:
@@ -60,3 +60,11 @@ A page address that carries a Cube State and the kind of Solution, and opens wit
 **Practice**:
 Playback of a Learn Solve where the person picks each Move themselves and the Cube turns only when they are right. The Moves are hidden until answered, and the score counts Moves right on the first try.
 _Avoid_: Quiz, test
+
+**Cube of the Day**:
+The one Scramble everyone gets on the same calendar date, solved as a Learn Solve in Practice. Only the first finish of a day counts towards the result and the streak.
+_Avoid_: Daily challenge, puzzle of the day
+
+**Case Drill**:
+Naming the Case of a random last-layer step, without solving the Cube.
+_Avoid_: Quiz, flashcards

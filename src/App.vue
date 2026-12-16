@@ -1,9 +1,11 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { ALL_MOVES, COLORS, FACES, applyMoves, parseMoves, randomScramble, solvedState } from "./cube/model.js";
+import { dailyNumber, dailyScramble } from "./cube/daily.js";
 import { validate } from "./cube/validate.js";
 import { decode, encode } from "./cube/share.js";
 import { learnSolve } from "./cube/learn.js";
+import CaseDrill from "./components/CaseDrill.vue";
 import Cube3D from "./components/Cube3D.vue";
 import CubeNet from "./components/CubeNet.vue";
 import SolutionPlayer from "./components/SolutionPlayer.vue";
@@ -55,7 +57,10 @@ function useTyped() {
   errors.value = [`Not a move: ${bad.join(" ")}. Use U R F D L B, each with ' or 2 if needed.`];
 }
 
-async function solve() {
+const drill = ref(false);
+
+async function solve(daily = null) {
+  drill.value = false;
   forget();
   const painted = [...state.value];
   errors.value = validate(painted);
@@ -72,13 +77,22 @@ async function solve() {
       const { shortSolve } = await import("./cube/short.js");
       stages = [{ steps: [{ moves: await shortSolve(painted) }] }];
     }
-    if (mine === request) solution.value = { id: mine, state: painted, stages, mode: mode.value };
+    if (mine === request) solution.value = { id: mine, state: painted, stages, mode: mode.value, daily };
   } catch (error) {
     console.error(error);
     if (mine === request) errors.value = ["The solver failed. Reload the page and try again."];
   } finally {
     if (mine === request) solving.value = false;
   }
+}
+
+async function useDaily() {
+  const number = dailyNumber();
+  size.value = 3;
+  mode.value = "learn";
+  await nextTick(); // let the size and mode watcher clear the old answer first
+  paintings[3] = applyMoves(solvedState(3), dailyScramble(number));
+  solve(number);
 }
 
 const link = computed(
@@ -89,9 +103,11 @@ const link = computed(
 // pasted into a tab that already has it open. Drop it from the address afterwards so a
 // reload does not bring back an old cube.
 async function openLink() {
+  const daily = location.hash === "#daily";
   const shared = decode(location.hash);
-  if (!shared) return;
+  if (!daily && !shared) return;
   history.replaceState(null, "", location.pathname + location.search);
+  if (daily) return useDaily();
   size.value = shared.size;
   mode.value = shared.mode;
   paintings[shared.size] = shared.state;
@@ -183,21 +199,28 @@ onMounted(() => {
         </label>
       </fieldset>
 
-      <button type="button" class="primary solve" :disabled="solving" @click="solve">
+      <button type="button" class="primary solve" :disabled="solving" @click="solve()">
         {{ solving ? "Searching…" : "Solve" }}
       </button>
+
+      <div class="row extras">
+        <button type="button" @click="useDaily">Cube of the day</button>
+        <button type="button" :aria-pressed="drill" @click="drill = !drill">Case drill</button>
+      </div>
 
       <ul v-if="errors.length" class="errors" role="alert">
         <li v-for="error in errors" :key="error">{{ error }}</li>
       </ul>
     </section>
 
+    <CaseDrill v-if="drill" @close="drill = false" />
     <SolutionPlayer
-      v-if="solution"
+      v-else-if="solution"
       :key="solution.id"
       :state="solution.state"
       :stages="solution.stages"
       :link="link"
+      :daily="solution.daily"
     />
     <section v-else class="card placeholder">
       <Cube3D :state="solvedState(size)" />

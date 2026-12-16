@@ -129,6 +129,20 @@ export function simplify(moves) {
   return out;
 }
 
+// The Move that undoes a Move, and the Moves that undo a whole list.
+export const inverse = (move) => (move.endsWith("2") ? move : move.endsWith("'") ? move[0] : `${move}'`);
+export const invert = (moves) => moves.toReversed().map(inverse);
+
+// Repeatable random numbers, so the same seed always gives the same Scramble.
+export function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function randomScramble(length = 30, random = Math.random) {
   const moves = [];
   while (moves.length < length) {

@@ -285,6 +285,11 @@ button.link {
   width: 0;
   height: 0;
   transform-style: preserve-3d;
+  transition: transform 300ms var(--ease);
+}
+/* While dragging, the view must track the finger exactly. */
+.viewport:active .cube {
+  transition: none;
 }
 .tile,
 .cap {
@@ -390,7 +395,40 @@ button.link {
   padding-left: 12px;
 }
 
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.result,
+.setup strong {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.setup strong {
+  display: block;
+  margin-top: 4px;
+}
+.extras {
+  margin-top: 8px;
+}
+.drill .choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.drill .choices button.correct {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.drill .choices button.wrong {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cube,
   button {
     transition: none;
   }

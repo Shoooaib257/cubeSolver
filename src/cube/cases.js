@@ -56,12 +56,37 @@ export function yellowFace(state) {
 export function yellowCorners(state) {
   const slots = geometry(sizeOf(state)).slots.corners.slice(0, 4);
   const sits = slots.map((slot) => CORNERS.slice(0, 4).findIndex((p) => sameColours(slot.map((i) => state[i]), p)));
-  // Turning the top layer shifts every corner one place round.
-  const best = Math.max(...[0, 1, 2, 3].map((turn) => sits.filter((piece, i) => (piece + turn) % 4 === i).length));
-  if (best === 4) return "The top corners are in the right order; only a turn of the top layer is left.";
-  const count = best === 0 ? "no corner is" : best === 1 ? "one corner is" : `${best} corners are`;
-  return `After the best turn of the top layer, ${count} in place.`;
+  // Turning the top layer shifts every corner one place round. The best turn puts
+  // either all four in place, or two: a pair side by side or diagonally opposite.
+  const matches = [0, 1, 2, 3].map((turn) => [0, 1, 2, 3].filter((i) => (sits[i] + turn) % 4 === i));
+  const best = matches.reduce((a, b) => (b.length > a.length ? b : a));
+  if (best.length === 4) return "The top corners are in the right order; only a turn of the top layer is left.";
+  const pair = (best[1] - best[0]) % 2 ? "side by side" : "diagonally opposite";
+  return `After the best turn of the top layer, two corners ${pair} are in place.`;
 }
+
+// Every Case a last-layer step can start from: the Case Drill's answer choices.
+export const LAST_LAYER_CASES = {
+  "Yellow cross": [
+    "No top edge shows yellow on top: only the centre does (a dot).",
+    "Two top edges show yellow, next to each other (an L-shape).",
+    "Two top edges show yellow, opposite each other (a line).",
+  ],
+  "Yellow face": [
+    "No top corners show yellow on top.",
+    "One top corner shows yellow on top.",
+    "Two top corners show yellow on top.",
+  ],
+  "Yellow corners": [
+    "The top corners are in the right order; only a turn of the top layer is left.",
+    "After the best turn of the top layer, two corners side by side are in place.",
+    "After the best turn of the top layer, two corners diagonally opposite are in place.",
+  ],
+  "Yellow edges": [
+    "One top edge is in place; the other three swap round.",
+    "No top edge is in place: two pairs of edges are swapped.",
+  ],
+};
 
 // The corners are home by now, so an edge is in place only if it is in its own slot.
 export function yellowEdges(state) {
