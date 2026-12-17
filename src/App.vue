@@ -32,29 +32,39 @@ const left = computed(() =>
 // Any change to the question makes the old answer wrong.
 function forget() {
   request++;
+  typedError.value = "";
   errors.value = [];
   solution.value = null;
   solving.value = false;
 }
 watch([size, mode], forget);
+watch(size, () => (undo.value = null));
 
 function setPainting(next) {
   paintings[size.value] = next;
   forget();
 }
+// The painting just before the last Clear, Fill, Scramble or typed scramble.
+const undo = shallowRef(null);
+function replace(next) {
+  undo.value = state.value;
+  setPainting(next);
+}
 const paint = (index) => setPainting(state.value.map((c, i) => (i === index ? brush.value : c)));
-const clear = () => setPainting(blank(size.value));
-const fillSolved = () => setPainting(solvedState(size.value));
-const scramble = () => setPainting(applyMoves(solvedState(size.value), randomScramble()));
+const clear = () => replace(blank(size.value));
+const fillSolved = () => replace(solvedState(size.value));
+const scramble = () => replace(applyMoves(solvedState(size.value), randomScramble()));
 
 const typed = ref("");
+const typedError = ref("");
 function useTyped() {
   // Phones and chat apps turn ' into a curly quote.
+  typedError.value = "";
   const moves = parseMoves(typed.value.replaceAll("’", "'"));
   const bad = moves.filter((move) => !ALL_MOVES.includes(move));
-  if (!bad.length) return setPainting(applyMoves(solvedState(size.value), moves));
+  if (!bad.length) return replace(applyMoves(solvedState(size.value), moves));
   forget();
-  errors.value = [`Not a move: ${bad.join(" ")}. Use U R F D L B, each with ' or 2 if needed.`];
+  typedError.value = `Not a move: ${bad.join(" ")}. Use U R F D L B, each with ' or 2 if needed.`;
 }
 
 const drill = ref(false);
@@ -170,22 +180,27 @@ onMounted(() => {
       <CubeNet :state="state" :size="size" @paint="paint" />
 
       <div class="row">
-        <button type="button" @click="scramble">Random scramble</button>
-        <button type="button" @click="fillSolved">Fill as solved</button>
+        <button type="button" @click="scramble">Random Scramble</button>
+        <button type="button" @click="fillSolved">Fill as Solved</button>
         <button type="button" @click="clear">Clear</button>
+        <button v-if="undo" type="button" @click="setPainting(undo); undo = null">Undo</button>
       </div>
 
       <form class="scramble" @submit.prevent="useTyped">
         <input
           v-model="typed"
+          name="scramble"
           aria-label="Scramble moves"
-          placeholder="Type a scramble: R U R' F2 D L'"
+          :aria-describedby="typedError ? 'scramble-error' : undefined"
+          :aria-invalid="!!typedError"
+          placeholder="Type a scramble, e.g. R U R' F2 D L'…"
           autocapitalize="characters"
           autocomplete="off"
           spellcheck="false"
         />
-        <button type="submit">Use scramble</button>
+        <button type="submit">Use Scramble</button>
       </form>
+      <p v-if="typedError" id="scramble-error" class="errors" role="alert">{{ typedError }}</p>
 
       <fieldset class="modes">
         <legend>Kind of solution</legend>
@@ -204,8 +219,8 @@ onMounted(() => {
       </button>
 
       <div class="row extras">
-        <button type="button" @click="useDaily">Cube of the day</button>
-        <button type="button" :aria-pressed="drill" @click="drill = !drill">Case drill</button>
+        <button type="button" @click="useDaily">Cube of the Day</button>
+        <button type="button" :aria-pressed="drill" @click="drill = !drill">Case Drill</button>
       </div>
 
       <ul v-if="errors.length" class="errors" role="alert">

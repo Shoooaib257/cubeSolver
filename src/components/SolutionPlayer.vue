@@ -67,6 +67,10 @@ function stop() {
 function animate(direction, then) {
   const target = position.value + direction;
   if (target < 0 || target > moves.length) return stop();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    position.value = target;
+    return then?.();
+  }
 
   let { move } = moves[Math.min(position.value, target)];
   if (direction < 0) move = inverse(move); // going back plays the opposite turn
@@ -128,15 +132,18 @@ const facing = computed(() => {
 
 // Moves that turn a solved real cube into this one: the Short Solve backwards.
 const setup = ref("");
+const setupFailed = ref(false);
 const settingUp = ref(false);
 async function showSetup() {
   settingUp.value = true;
+  setupFailed.value = false;
   try {
     const { shortSolve } = await import("../cube/short.js");
     setup.value = invert(await shortSolve(props.state)).join(" ");
   } catch (error) {
     console.error(error);
     setup.value = "";
+    setupFailed.value = true;
   }
   settingUp.value = false;
 }
@@ -217,6 +224,7 @@ async function copy(text, what) {
 }
 
 function jump(to) {
+  if (practice.value && to === 0 && firstTry.value && !confirm("Start over? Your score so far will reset.")) return;
   stop();
   position.value = to;
   if (practice.value) {
@@ -253,7 +261,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <Cube3D :state="states[position]" :turning="turning" :bright="bright" :facing="facing" />
 
-      <div class="now" aria-live="polite">
+      <div class="now">
         <template v-if="current">
           <p class="counter">
             Move {{ position + 1 }} of {{ moves.length }}<template v-if="practice"> · {{ firstTry }} right first time</template>
@@ -263,7 +271,7 @@ onBeforeUnmount(() => {
             <p>Which move comes next? Use the case below, then tap a move.</p>
           </template>
           <template v-else>
-            <p class="big-move">{{ current.move }}</p>
+            <p class="big-move" translate="no">{{ current.move }}</p>
             <p>{{ describeMove(current.move) }}</p>
           </template>
           <p v-if="current.stage.name" class="muted">
@@ -271,10 +279,10 @@ onBeforeUnmount(() => {
           </p>
           <p v-if="current.step.case" class="case">{{ current.step.case }}</p>
           <p v-if="lookAt" class="muted">{{ lookAt }}</p>
-          <p v-if="hint" class="hint" role="status">{{ hint }}</p>
+          <p v-if="hint" class="hint" role="alert">{{ hint }}</p>
         </template>
         <template v-else>
-          <p class="done">Solved</p>
+          <p class="done" role="status">Solved</p>
           <p v-if="practice">{{ firstTry }} of {{ moves.length }} moves right first time.</p>
           <template v-if="practice && result">
             <p class="result">{{ result.text.split("\n")[0] }} · streak {{ result.streak }}</p>
@@ -286,7 +294,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="practice && current" class="pad" role="group" aria-label="Choose the next move">
-        <button v-for="m in ALL_MOVES" :key="m" type="button" class="move" @click="answer(m)">{{ m }}</button>
+        <button v-for="m in ALL_MOVES" :key="m" type="button" class="move" translate="no" @click="answer(m)">{{ m }}</button>
       </div>
 
       <div class="controls">
@@ -304,8 +312,8 @@ onBeforeUnmount(() => {
         </button>
         <label class="speed">
           Speed
-          <input v-model.number="speed" type="range" min="0.5" max="3" step="0.25" />
-          {{ speed }}x
+          <input v-model.number="speed" type="range" min="0.5" max="3" step="0.25" :aria-valuetext="`${speed}×`" />
+          {{ speed }}×
         </label>
       </div>
 
@@ -320,14 +328,16 @@ onBeforeUnmount(() => {
         </button>
         <button type="button" @click="copy(link, 'link')">{{ copied === "link" ? "Copied" : "Copy link" }}</button>
       </div>
-      <p v-if="copied === 'failed'" class="errors" role="alert">Your browser blocked copying.</p>
+      <p v-if="copied === 'failed'" class="errors" role="alert">Your browser blocked copying. Select the text yourself and copy it.</p>
+      <p class="sr-only" role="status">{{ copied && copied !== "failed" ? "Copied" : "" }}</p>
 
+      <p v-if="setupFailed" class="errors" role="alert">Could not work out the setup. Try again.</p>
       <button v-if="!setup" type="button" class="link" :disabled="settingUp" @click="showSetup">
         {{ settingUp ? "Searching…" : "Set up a real cube" }}
       </button>
       <p v-else class="setup">
         Start from a solved cube, yellow on top and green facing you, then do:
-        <strong>{{ setup }}</strong>
+        <strong translate="no">{{ setup }}</strong>
       </p>
 
       <div
@@ -350,6 +360,7 @@ onBeforeUnmount(() => {
               v-for="item in part.items"
               :key="item.index"
               type="button"
+              translate="no"
               :class="['move', { past: item.index < position, active: item.index === position }]"
               :aria-current="item.index === position ? 'step' : undefined"
               @click="jump(item.index)"

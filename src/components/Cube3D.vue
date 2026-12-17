@@ -94,14 +94,29 @@ function drag(event) {
   last = [event.clientX, event.clientY];
 }
 const endDrag = () => (last = null);
+
+// Arrow keys look around too, for anyone who cannot drag.
+const LOOK = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+function look(event) {
+  const [x, y] = LOOK[event.key] ?? [];
+  if (x === undefined) return;
+  event.preventDefault();
+  event.stopPropagation(); // the player's own arrow keys step through moves
+  view.value = {
+    pitch: Math.max(-90, Math.min(90, view.value.pitch - y * 10)),
+    yaw: view.value.yaw + x * 10,
+  };
+}
 </script>
 
 <template>
   <div class="stage">
     <div
       class="viewport"
-      role="img"
-      aria-label="3D view of the cube. Drag to look around."
+      role="group"
+      tabindex="0"
+      aria-label="3D view of the cube. Drag or use the arrow keys to look around."
+      @keydown="look"
       @pointerdown="startDrag"
       @pointermove="drag"
       @pointerup="endDrag"

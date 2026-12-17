@@ -43,8 +43,8 @@ function next() {
 
 <template>
   <section class="card solution drill">
-    <h2>Case drill · {{ question.stage.name }}</h2>
-    <p>{{ question.stage.goal }} Which case is this? Drag the cube to see the other sides.</p>
+    <h2>Case Drill · {{ question.stage.name }}</h2>
+    <p>{{ question.stage.goal }} Which case is this? Drag the cube, or use its arrow keys, to see the other sides.</p>
 
     <Cube3D :state="question.state" :bright="bright" />
 
@@ -53,6 +53,7 @@ function next() {
         v-for="choice in LAST_LAYER_CASES[question.stage.name]"
         :key="choice"
         type="button"
+        :disabled="!!picked"
         :class="{ correct: picked && choice === answer, wrong: choice === picked && picked !== answer }"
         @click="pick(choice)"
       >
@@ -62,7 +63,7 @@ function next() {
 
     <div aria-live="polite">
       <template v-if="picked">
-        <p class="hint">{{ picked === answer ? "Right." : "Not quite. The outlined answer is this cube's case." }}</p>
+        <p class="hint">{{ picked === answer ? "Right." : "Not quite. The outlined answer is this cube’s case." }}</p>
         <p class="muted">{{ question.stage.tip }}</p>
       </template>
     </div>
