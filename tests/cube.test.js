@@ -19,6 +19,8 @@ import { shortSolve, toPattern } from "../src/cube/short.js";
 import { decode, encode } from "../src/cube/share.js";
 import { dailyNumber, dailyScramble, nextStreak, resultText } from "../src/cube/daily.js";
 import { LAST_LAYER_CASES, placeOf, whereIs, yellowCorners, yellowCross, yellowFace } from "../src/cube/cases.js";
+import { ALGORITHMS } from "../src/cube/algorithms.js";
+import { average, best, formatTime, inspectionPenalty, parseTimes, result } from "../src/cube/timer.js";
 
 const scrambled = (n, scramble) => applyMoves(solvedState(n), scramble);
 const loaders = { 2: cube2x2x2, 3: cube3x3x3 };
@@ -246,5 +248,54 @@ describe("cube of the day", () => {
     expect(resultText(16, stages, "https://example.test/#daily")).toBe(
       "Cube #16 · 15/24 first try\n🟩🟨⬜\nhttps://example.test/#daily",
     );
+  });
+});
+
+describe("algorithm sheet", () => {
+  it("has every last-layer Case once", () => {
+    expect(ALGORITHMS.map((a) => a.text)).toEqual(Object.values(LAST_LAYER_CASES).flat());
+  });
+
+  it.each(ALGORITHMS)("$stage: $setup is solved by that one Case", ({ stage, text, setup }) => {
+    const state = scrambled(3, setup);
+    const stages = learnSolve(state);
+    const steps = stages.flatMap((s) => s.steps.map((step) => [s.name, step.case]));
+    expect(steps).toEqual([[stage, text]]);
+    expect(isSolved(applyMoves(state, stages.flatMap((s) => s.steps.flatMap((p) => p.moves))))).toBe(true);
+  });
+});
+
+describe("timer", () => {
+  const times = (...ms) => ms.map((value, id) => ({ id, ms: value, penalty: value === Infinity ? "dnf" : "" }));
+
+  it("writes times to hundredths", () => {
+    expect([0, 9999, 61_005, 600_000].map(formatTime)).toEqual(["0.00", "9.99", "1:01.00", "10:00.00"]);
+    expect(formatTime(Infinity)).toBe("DNF");
+    expect(formatTime(null)).toBe("–");
+  });
+
+  it("applies penalties", () => {
+    expect(result({ ms: 1000, penalty: "+2" })).toBe(3000);
+    expect(result({ ms: 1000, penalty: "dnf" })).toBe(Infinity);
+    expect([15_000, 15_001, 17_000, 17_001].map(inspectionPenalty)).toEqual(["", "+2", "+2", "dnf"]);
+  });
+
+  it("averages the latest five without the best and worst", () => {
+    expect(average(times(1, 2, 3, 4), 5)).toBeNull();
+    expect(average(times(99_000, 1000, 2000, 3000, 4000, 9000), 5)).toBe(3000);
+    expect(average(times(1000, 2000, 3000, 4000, Infinity), 5)).toBe(3000);
+    expect(average(times(1000, 2000, 3000, Infinity, Infinity), 5)).toBe(Infinity);
+    expect(best(times(3000, 1000))).toBe(1000);
+    expect(best([])).toBeNull();
+  });
+
+  it("keeps only real Times from saved data", () => {
+    const good = { id: 1, ms: 5000, penalty: "" };
+    expect(parseTimes(null)).toEqual({ 2: [], 3: [] });
+    expect(parseTimes("{oops")).toEqual({ 2: [], 3: [] });
+    expect(parseTimes(JSON.stringify({ 3: [good, null, { id: 2, ms: -1, penalty: "" }, { ...good, penalty: "x" }] }))).toEqual({
+      2: [],
+      3: [good],
+    });
   });
 });

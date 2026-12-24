@@ -68,3 +68,15 @@ _Avoid_: Daily challenge, puzzle of the day
 **Case Drill**:
 Naming the Case of a random last-layer step, without solving the Cube.
 _Avoid_: Quiz, flashcards
+
+**Timer**:
+Timing a person solving a real Cube from a Scramble the site gives, with an optional 15-second inspection.
+_Avoid_: Stopwatch
+
+**Time**:
+One recorded solve from the Timer, with any penalty: +2 or DNF (did not finish). Kept only in the person's browser.
+_Avoid_: Score, result
+
+**Algorithm Sheet**:
+The list of every last-layer Case with the Moves the Learn Solve uses for it.
+_Avoid_: OLL/PLL sheet (it does not cover them)

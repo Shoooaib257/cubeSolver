@@ -1,4 +1,5 @@
-/* Neutral graphite ramp; the accent marks only the selection, the hint and the current stage. */
+/* A speedcubing table: graphite chrome, a dark mat for the cube, sticker colors as the only
+   strong color, and a red-orange field for the opening page and a finished time. */
 :root {
   color-scheme: light dark;
   --bg: #fafafa;
@@ -6,16 +7,21 @@
   --raised: #f4f4f5;
   --text: #171717;
   --text-2: #525252;
-  --muted: #737373;
-  --line: rgb(23 23 23 / 0.1);
-  --accent: #1d4ed8;
+  --muted: #6b6b6b;
+  --line: rgb(23 23 23 / 0.12);
   --primary: #171717;
   --primary-hover: #2e2e2e;
   --on-primary: #ffffff;
-  --danger: #dc2626;
+  --danger: #c81e1e;
+  --mat: #101012;
+  --on-mat: #f4f4f5;
+  --field: #d52600;
+  --red: #d5202a;
+  --green: #00a651;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: Anton, Impact, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   line-height: 1.45;
 }
 @media (prefers-color-scheme: dark) {
@@ -25,13 +31,12 @@
     --raised: #232325;
     --text: #ededed;
     --text-2: #a1a1a6;
-    --muted: #85858b;
-    --line: rgb(237 237 237 / 0.1);
-    --accent: #6ea8fe;
+    --muted: #8e8e94;
+    --line: rgb(237 237 237 / 0.12);
     --primary: #ededed;
     --primary-hover: #ffffff;
     --on-primary: #141415;
-    --danger: #e5484d;
+    --danger: #ff6369;
   }
 }
 
@@ -43,18 +48,69 @@ body {
   background: var(--bg);
   color: var(--text);
 }
-#app {
-  max-width: 1200px;
+.shell {
+  max-width: 1280px;
   margin: 0 auto;
   padding: 16px;
 }
 @media (min-width: 768px) {
-  #app {
+  .shell {
     padding: 24px 32px;
   }
 }
 header {
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 24px;
+}
+.brand,
+h1,
+.time {
+  font-family: var(--display);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.brand {
+  font-size: 1.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+nav a {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+nav a:hover {
+  background: var(--raised);
+}
+nav a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -64px;
+  z-index: 20;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.skip:focus {
+  top: 8px;
+}
+main:focus {
+  outline: none; /* focused only to move screen readers to a new view */
 }
 h1,
 h2,
@@ -62,10 +118,9 @@ h3 {
   text-wrap: balance;
 }
 h1 {
-  margin: 8px 0 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.15;
+  margin: 0 0 8px;
+  font-size: 2.5rem;
+  line-height: 1.1;
 }
 h2,
 h3 {
@@ -85,11 +140,28 @@ p {
   color: var(--text-2);
 }
 
-main {
+.solve-view,
+.timer-view,
+.algorithms-view {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+@media (min-width: 900px) {
+  .solve-view {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  }
+  .timer-view {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  }
+  .algorithms-view.open {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  }
+}
+.drill {
+  max-width: 640px;
+  margin: 0 auto;
 }
 .card {
   background: var(--card);
@@ -102,7 +174,8 @@ main {
   text-align: center;
 }
 
-button {
+button,
+.button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   font: inherit;
@@ -111,16 +184,19 @@ button {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 12px;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color 150ms var(--ease),
     border-color 150ms var(--ease),
     transform 150ms var(--ease);
 }
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+.button:hover {
   background: var(--raised);
 }
-button:active:not(:disabled) {
+button:active:not(:disabled),
+.button:active {
   transform: scale(0.98);
 }
 button:disabled {
@@ -128,11 +204,14 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
 input:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--text);
   outline-offset: 1px;
 }
 button.primary,
+.button.primary,
 .toggle button[aria-pressed="true"] {
   background: var(--primary);
   border-color: var(--primary);
@@ -146,7 +225,8 @@ button.primary:hover:not(:disabled),
 button.link {
   border: 0;
   background: none;
-  color: var(--accent);
+  color: inherit;
+  text-decoration: underline;
   padding: 4px;
 }
 
@@ -182,8 +262,8 @@ button.link {
   text-transform: none;
 }
 .swatch[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text);
 }
 .dot {
   width: 24px;
@@ -277,13 +357,19 @@ button.link {
 .solution {
   text-align: center;
 }
+.stage {
+  background: var(--mat);
+  color: var(--on-mat);
+  border-radius: 12px;
+  padding-bottom: 8px;
+}
 .viewport {
   height: 300px;
   display: grid;
   place-items: center;
   perspective: 800px;
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: grab;
   user-select: none;
 }
@@ -292,6 +378,7 @@ button.link {
   width: 0;
   height: 0;
   transform-style: preserve-3d;
+  scale: var(--cube-scale, 1) var(--cube-scale, 1) var(--cube-scale, 1);
   transition: transform 300ms var(--ease);
 }
 /* While dragging, the view must track the finger exactly. */
@@ -299,7 +386,7 @@ button.link {
   transition: none;
 }
 .viewport:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--on-mat);
   outline-offset: -3px;
 }
 .tile,
@@ -375,8 +462,8 @@ button.link {
   opacity: 0.45;
 }
 .move.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text);
   font-weight: 600;
 }
 
@@ -390,7 +477,6 @@ button.link {
   min-width: 0;
 }
 .hint {
-  color: var(--accent);
   font-weight: 500;
 }
 .speed {
@@ -402,11 +488,11 @@ button.link {
   width: 96px;
 }
 .controls button[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text);
 }
 .stage-block.here {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--text);
   padding-left: 12px;
 }
 
@@ -433,13 +519,12 @@ button.link {
   gap: 8px;
   margin: 12px 0;
 }
-.drill .choices button:disabled.correct,
-.drill .choices button:disabled.wrong {
-  opacity: 1;
+.drill .choices button[aria-disabled="true"] {
+  cursor: default;
 }
 .drill .choices button.correct {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green);
 }
 .drill .choices button.wrong {
   border-color: var(--danger);
@@ -455,9 +540,378 @@ button.link {
   white-space: nowrap;
 }
 
+@media (min-width: 900px) {
+  .solution .viewport,
+  .placeholder .viewport {
+    height: 420px;
+    --cube-scale: 1.3;
+  }
+}
+.controls.transport {
+  margin-top: 8px;
+}
+.controls.quiet {
+  color: var(--text-2);
+  font-size: 0.875rem;
+  align-items: center;
+}
+
+/* ---- The lamps: red holding or wrong, green ready or right. Always beside text. */
+.lamp {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.lamp.red {
+  background: var(--red);
+}
+.lamp.green {
+  background: var(--green);
+}
+.lamp.off {
+  opacity: 0.2;
+}
+
+/* ---- Timer */
+.timer-main {
+  min-width: 0;
+  text-align: center;
+}
+.scramble-text {
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+button.mat,
+button.mat:hover:not(:disabled) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 320px;
+  container-type: inline-size;
+  background: var(--mat);
+  color: var(--on-mat);
+  border: 0;
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+button.mat:active:not(:disabled) {
+  transform: none;
+}
+button.mat.finished,
+button.mat.finished:hover:not(:disabled) {
+  background: var(--field);
+  color: #fff;
+}
+/* While the clock runs the mat fills the screen, so a tap anywhere stops it. */
+button.mat.running,
+button.mat.running:hover:not(:disabled) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  border-radius: 0;
+}
+.lamps {
+  display: flex;
+  gap: 16px;
+}
+.lamps .lamp {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.time {
+  font-size: min(28cqi, 16rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+.time .digit {
+  display: inline-block;
+  width: 0.56em;
+  text-align: center;
+}
+.timer-scramble {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.timer-scramble .viewport {
+  height: 240px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.stats dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 1.25rem;
+}
+.times {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.times li {
+  display: grid;
+  grid-template-columns: 32px 1fr auto auto auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+.times .number {
+  color: var(--muted);
+}
+.times .value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.times button {
+  padding: 4px 8px;
+  font-size: 0.875rem;
+}
+.times button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ---- Algorithm sheet */
+.sheet h2 {
+  margin-top: 24px;
+}
+.sheet ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.sheet a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.sheet a:hover {
+  background: var(--raised);
+}
+.sheet a[aria-current] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.sheet code {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  color: var(--text-2);
+}
+.diagram {
+  display: grid;
+  flex: none;
+  grid-template-columns: 6px repeat(3, 16px) 6px;
+  grid-template-rows: 6px repeat(3, 16px) 6px;
+  gap: 2px;
+}
+.diagram span {
+  border-radius: 2px;
+}
+@media (max-width: 899px) {
+  .algorithms-view.open > .solution {
+    order: -1; /* the open case comes first on a phone */
+  }
+}
+
+/* ---- Opening page */
+.shell.on-home {
+  max-width: none;
+  padding: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--field);
+  color: #fff;
+}
+.on-home header {
+  margin: 0;
+  padding: 16px 24px;
+}
+.on-home nav a[aria-current],
+.on-home nav a:hover {
+  background: rgb(0 0 0 / 0.2);
+}
+.on-home a:focus-visible,
+.on-home button:focus-visible,
+.on-home .viewport:focus-visible {
+  outline-color: #fff;
+}
+.on-home main {
+  flex: 1;
+  display: grid;
+}
+.hero {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  text-align: center;
+  overflow: hidden;
+}
+.hero h1,
+.hero-cube {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.hero h1 {
+  margin: 0;
+  font-size: min(19vw, 22svh);
+  line-height: 0.92;
+}
+/* The cube stands between the two lines, clipping only their edges. */
+.line + .line {
+  margin-top: 0.75em;
+}
+.line {
+  display: block;
+  white-space: nowrap;
+}
+.letter {
+  display: inline-block;
+  animation: rise 600ms var(--ease) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    filter: blur(16px);
+    transform: translateY(0.3em);
+  }
+}
+.hero-cube {
+  z-index: 1;
+  justify-self: center;
+  width: min(100%, 440px);
+  animation: reveal 800ms 500ms var(--ease) both;
+  transition: transform 700ms var(--ease);
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(50% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.hero-cube .stage {
+  background: none;
+  padding: 0;
+}
+.hero-cube .stage > .link {
+  display: none;
+}
+.hero-cube .viewport {
+  height: min(40svh, 320px);
+  --cube-scale: 0.75;
+}
+.hero-foot {
+  padding: 16px 24px 32px;
+}
+.hero-foot p {
+  max-width: 36rem;
+  margin: 0 auto 16px;
+  font-size: 1.125rem;
+}
+.hero .button {
+  padding: 12px 20px;
+  border-color: rgb(255 255 255 / 0.6);
+  background: none;
+}
+.hero .button.primary {
+  background: #fff;
+  border-color: #fff;
+  color: #171717;
+}
+.hero .button:hover {
+  background: rgb(0 0 0 / 0.2);
+}
+.hero .button.primary:hover {
+  background: #f4f4f5;
+}
+.leaving .hero-cube {
+  transform: scale(3);
+}
+.portal {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: var(--mat);
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.leaving .portal {
+  clip-path: inset(0);
+  transition: clip-path 400ms 300ms var(--ease);
+}
+@media (max-width: 480px) {
+  nav a {
+    padding: 8px;
+    font-size: 0.875rem;
+  }
+  .on-home header {
+    padding: 16px 8px;
+  }
+  .hero .viewport {
+    --cube-scale: 0.5;
+  }
+  .line + .line {
+    margin-top: 1.3em;
+  }
+}
+
+/* A view opens through a mask. */
+.solve-view,
+.timer-view,
+.algorithms-view,
+.drill {
+  animation: open 400ms var(--ease) backwards;
+}
+@keyframes open {
+  from {
+    clip-path: inset(48% 0);
+  }
+  to {
+    clip-path: inset(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cube,
   button {
     transition: none;
+  }
+  * {
+    animation: none !important;
   }
 }

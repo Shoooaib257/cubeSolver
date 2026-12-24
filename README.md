@@ -2,6 +2,8 @@
 
 A website that solves 2x2 and 3x3 cubes. Paint the stickers, pick a Short Solve or a Learn Solve, and follow the moves on a 3D cube. The Learn solve names the situation at each step ("two top edges show yellow, forming an L") and keeps the pieces it talks about bright on the 3D cube. In the Learn solve you can switch on "Try it yourself" to pick each move yourself and get scored; playback also has a speed slider and arrow keys. You can also type a scramble instead of painting, and copy the moves or a share link (the link holds the cube and solve kind, never the moves). There is also a Cube of the Day with a result to share, a Case drill for the last layer, moves read aloud, a view that follows the moving face, and the moves to set up any cube on a real solved one. Everything runs in the browser.
 
+There are four views, each with its own address: Solve, a Timer with saved times and averages, an Algorithm Sheet for the last layer, and the Case Drill. The bare address shows an opening page.
+
 ## Run it
 
 ```bash
@@ -24,6 +26,8 @@ On a 3x3, hold the yellow centre on top and the green centre facing you (so oran
 - `src/cube/validate.js` – checks that a painted cube can exist
 - `src/cube/short.js` – Short Solve, using [cubing.js](https://github.com/cubing/cubing.js) (MPL-2.0 or GPL-3.0-or-later)
 - `src/cube/learn.js` – Learn Solve, the layer-by-layer method
-- `src/components/` – the Net, the 3D cube and Playback
+- `src/cube/timer.js` – averages, penalties and saved times
+- `src/cube/algorithms.js` – the setups behind the Algorithm Sheet
+- `src/components/` – the views, the Net, the 3D cube and Playback
 
 Terms are defined in [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr](docs/adr).

@@ -8,7 +8,7 @@ const props = defineProps({
   turning: { type: Object, default: null },
   // Sticker indices to keep bright (the Highlight); everything else dims. Null: no dimming.
   bright: { type: Set, default: null },
-  // A face the view should bring into sight, or null for the usual view.
+  // A face the view should bring into sight ("front" looks straight at it), or null for the usual view.
   facing: { type: String, default: null },
 });
 
@@ -70,7 +70,7 @@ const caps = computed(() => {
 
 // The usual view shows the top, front and right faces; these show the other three.
 const HOME = { pitch: -28, yaw: -38 };
-const VIEWS = { D: { pitch: 32, yaw: -38 }, B: { pitch: -28, yaw: -142 }, L: { pitch: -28, yaw: 38 } };
+const VIEWS = { front: { pitch: 0, yaw: 0 }, D: { pitch: 32, yaw: -38 }, B: { pitch: -28, yaw: -142 }, L: { pitch: -28, yaw: 38 } };
 
 // Drag to look around the cube.
 const view = ref(HOME);

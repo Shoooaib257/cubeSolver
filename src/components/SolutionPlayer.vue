@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import { ALL_MOVES, FACES, SIDES, applyMoves, describeMove, geometry, inverse, invert, sizeOf } from "../cube/model.js";
 import { placeOf } from "../cube/cases.js";
 import { nextStreak, resultText } from "../cube/daily.js";
@@ -155,14 +155,19 @@ const rights = ref(props.stages.map(() => 0)); // Moves right first time, per St
 const firstTry = computed(() => rights.value.reduce((a, b) => a + b, 0));
 const misses = ref(0); // wrong guesses at the current move
 const hint = ref("");
+const praised = ref(false); // the last pick was right
 
 function resetPractice() {
   rights.value = props.stages.map(() => 0);
   misses.value = 0;
   hint.value = "";
+  praised.value = false;
 }
 
+const keepScore = () => firstTry.value && !confirm("Start over? Your score so far will reset.");
+
 function setPractice(on) {
+  if (practice.value && !on && keepScore()) return;
   stop();
   practice.value = on;
   position.value = 0;
@@ -175,10 +180,12 @@ function answer(move) {
     if (!misses.value) rights.value[current.value.s]++;
     misses.value = 0;
     hint.value = "";
+    praised.value = true;
     locked = true;
     animate(1, () => (locked = false));
   } else {
     misses.value++;
+    praised.value = false;
     hint.value = misses.value < 2 ? "Not that one. Look at the case again and try another." : `Not quite. The move is ${current.value.move}.`;
   }
 }
@@ -224,12 +231,13 @@ async function copy(text, what) {
 }
 
 function jump(to) {
-  if (practice.value && to === 0 && firstTry.value && !confirm("Start over? Your score so far will reset.")) return;
+  if (practice.value && to === 0 && keepScore()) return;
   stop();
   position.value = to;
   if (practice.value) {
     misses.value = 0;
     hint.value = "";
+    praised.value = false;
     if (to === 0) resetPractice();
   }
 }
@@ -239,17 +247,23 @@ function onKey(event) {
   if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest("input, textarea, select")) return;
   if (event.key === "ArrowRight") step(1);
   else if (event.key === "ArrowLeft" && !practice.value) step(-1);
-  else if (event.key === " " && !practice.value && !event.target.closest("button")) {
+  else if (event.key === " " && !practice.value && !event.target.closest("button, a, summary")) {
     event.preventDefault();
     play();
   }
 }
-onMounted(() => window.addEventListener("keydown", onKey));
-onBeforeUnmount(() => {
+// Views are kept when you leave them, so a hidden player must let go of the keys and go quiet.
+// Adding the same listener twice does nothing, so mounting and activating can both ask.
+const listen = () => window.addEventListener("keydown", onKey);
+function leave() {
   window.removeEventListener("keydown", onKey);
   stop();
   if (canSpeak) speechSynthesis.cancel();
-});
+}
+onMounted(listen);
+onActivated(listen);
+onDeactivated(leave);
+onBeforeUnmount(leave);
 </script>
 
 <template>
@@ -260,6 +274,15 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <Cube3D :state="states[position]" :turning="turning" :bright="bright" :facing="facing" />
+
+      <div class="controls transport">
+        <button type="button" :disabled="position === 0" @click="jump(0)">Start</button>
+        <template v-if="!practice">
+          <button type="button" :disabled="position === 0" @click="step(-1)">Back</button>
+          <button type="button" class="primary" @click="play">{{ playing ? "Pause" : "Play" }}</button>
+        </template>
+        <button type="button" :disabled="position === moves.length" @click="step(1)">{{ practice ? "Skip" : "Next" }}</button>
+      </div>
 
       <div class="now">
         <template v-if="current">
@@ -279,7 +302,8 @@ onBeforeUnmount(() => {
           </p>
           <p v-if="current.step.case" class="case">{{ current.step.case }}</p>
           <p v-if="lookAt" class="muted">{{ lookAt }}</p>
-          <p v-if="hint" class="hint" role="alert">{{ hint }}</p>
+          <p v-if="hint" class="hint" role="alert"><span class="lamp red" aria-hidden="true" />{{ hint }}</p>
+          <p v-else-if="practice && praised" class="hint" role="status"><span class="lamp green" aria-hidden="true" />Right.</p>
         </template>
         <template v-else>
           <p class="done" role="status">Solved</p>
@@ -297,16 +321,7 @@ onBeforeUnmount(() => {
         <button v-for="m in ALL_MOVES" :key="m" type="button" class="move" translate="no" @click="answer(m)">{{ m }}</button>
       </div>
 
-      <div class="controls">
-        <button type="button" :disabled="position === 0" @click="jump(0)">Start</button>
-        <template v-if="!practice">
-          <button type="button" :disabled="position === 0" @click="step(-1)">Back</button>
-          <button type="button" class="primary" @click="play">{{ playing ? "Pause" : "Play" }}</button>
-        </template>
-        <button type="button" :disabled="position === moves.length" @click="step(1)">{{ practice ? "Skip" : "Next" }}</button>
-      </div>
-
-      <div class="controls">
+      <div class="controls quiet">
         <button v-if="learn" type="button" :aria-pressed="practice" @click="setPractice(!practice)">
           Try it yourself
         </button>
@@ -317,7 +332,7 @@ onBeforeUnmount(() => {
         </label>
       </div>
 
-      <div class="controls">
+      <div class="controls quiet">
         <label v-if="canSpeak" class="check"><input v-model="aloud" type="checkbox" /> Read moves aloud</label>
         <label class="check"><input v-model="follow" type="checkbox" /> Follow the moving face</label>
       </div>
