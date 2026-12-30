@@ -17,7 +17,10 @@ The flat, unfolded view of all six faces.
 
 **Painting**:
 Assigning colours to the Stickers on the Net to describe a real Cube.
-_Avoid_: Scanning, input
+_Avoid_: Input
+
+**Scan**:
+Reading the Cube State from a picture of each side, taken with the camera or chosen as photos. Stickers the site is not sure of are marked for the person to check. Pictures never leave the device.
 
 **Cube State**:
 The arrangement of colours across all Stickers. It is valid only if a real Cube could reach it by turning.

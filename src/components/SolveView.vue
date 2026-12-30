@@ -8,6 +8,7 @@ import { learnSolve } from "../cube/learn.js";
 import { setQuery } from "../url.js";
 import Cube3D from "./Cube3D.vue";
 import CubeNet from "./CubeNet.vue";
+import CubeScanner from "./CubeScanner.vue";
 import SolutionPlayer from "./SolutionPlayer.vue";
 
 // An unpainted Net; only the 3x3 centres are known in advance.
@@ -43,9 +44,26 @@ function forget() {
   solving.value = false;
 }
 watch([size, mode], forget);
-watch(size, () => (undo.value = null));
+watch(size, () => {
+  undo.value = null;
+  unsure.value = [];
+  scanned.value = false;
+});
+
+// Stickers a scan was not sure of, until they are painted over.
+const unsure = ref([]);
+const scanning = ref(false);
+const scanned = ref(false);
+function useScan(found) {
+  scanning.value = false;
+  replace(found.state);
+  unsure.value = found.unsure;
+  scanned.value = true;
+}
 
 function setPainting(next) {
+  unsure.value = [];
+  scanned.value = false;
   paintings[size.value] = next;
   forget();
 }
@@ -57,7 +75,11 @@ function replace(next) {
 }
 function paint(index) {
   undo.value = null; // undoing now would also throw away this sticker
+  const still = unsure.value.filter((i) => i !== index);
+  const wasScan = scanned.value;
   setPainting(state.value.map((c, i) => (i === index ? brush.value : c)));
+  unsure.value = still;
+  scanned.value = wasScan;
 }
 const clear = () => replace(blank(size.value));
 const fillSolved = () => replace(solvedState(size.value));
@@ -109,6 +131,8 @@ async function useDaily() {
   mode.value = "learn";
   await nextTick(); // let the size and mode watcher clear the old answer first
   undo.value = null;
+  unsure.value = [];
+  scanned.value = false;
   paintings[3] = applyMoves(solvedState(3), dailyScramble(number));
   solve(number);
 }
@@ -125,6 +149,8 @@ async function open({ hash }) {
   mode.value = shared.mode;
   await nextTick(); // let the size and mode watcher clear the old answer first
   undo.value = null;
+  unsure.value = [];
+  scanned.value = false;
   paintings[shared.size] = shared.state;
   solve();
 }
@@ -177,6 +203,15 @@ onActivated(() => {
         </p>
       </details>
 
+      <div class="row">
+        <button type="button" @click="scanning = true">Scan with Camera</button>
+      </div>
+      <CubeScanner v-if="scanning" :size="size" @done="useScan" @close="scanning = false" />
+      <p v-if="scanned" class="hint" role="status">
+        Check these colours against your cube<template v-if="unsure.length">, starting with the
+        {{ unsure.length }} marked sticker{{ unsure.length === 1 ? "" : "s" }}</template>. Then press Solve.
+      </p>
+
       <div class="palette" role="group" aria-label="Paint colour">
         <button
           v-for="f in FACES"
@@ -192,7 +227,7 @@ onActivated(() => {
         </button>
       </div>
 
-      <CubeNet :state="state" :size="size" @paint="paint" />
+      <CubeNet :state="state" :size="size" :unsure="unsure" @paint="paint" />
 
       <div class="row">
         <button type="button" @click="scramble">Random Scramble</button>

@@ -1,0 +1,3 @@
+# A Scan picks the real Cube that best explains the pictures
+
+Naming each sticker's colour on its own fails in indoor light, where red and orange look alike. In simulation it read 12 of 60 cubes correctly in warm light. A Scan instead finds the legal arrangement of pieces closest to all six pictures together, which also works out which way up each was held. The consequence is that the answer is always a legal cube, so validation cannot catch a misread: doubtful stickers must be marked, and pictures that fit no cube well are refused. The person lines the cube up with a grid; the site does not search the picture for it.

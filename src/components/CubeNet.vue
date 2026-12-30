@@ -5,6 +5,7 @@ import { COLORS, FACES, SIDES } from "../cube/model.js";
 const props = defineProps({
   state: { type: Array, required: true },
   size: { type: Number, required: true },
+  unsure: { type: Array, default: () => [] },
 });
 defineEmits(["paint"]);
 
@@ -35,10 +36,10 @@ const faces = computed(() =>
           v-for="s in stickers"
           :key="s.index"
           type="button"
-          :class="['sticker', { empty: !s.color, locked: s.locked }]"
+          :class="['sticker', { empty: !s.color, locked: s.locked, unsure: unsure.includes(s.index) }]"
           :style="{ background: s.color ? COLORS[s.color].hex : undefined }"
           :disabled="s.locked"
-          :aria-label="`${SIDES[face]} face, row ${s.row}, column ${s.col}: ${s.color ? COLORS[s.color].name : 'empty'}`"
+          :aria-label="`${SIDES[face]} face, row ${s.row}, column ${s.col}: ${s.color ? COLORS[s.color].name : 'empty'}${unsure.includes(s.index) ? ', check this' : ''}`"
           @click="$emit('paint', s.index)"
         />
       </div>

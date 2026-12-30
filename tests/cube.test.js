@@ -21,6 +21,7 @@ import { dailyNumber, dailyScramble, nextStreak, resultText } from "../src/cube/
 import { LAST_LAYER_CASES, placeOf, whereIs, yellowCorners, yellowCross, yellowFace } from "../src/cube/cases.js";
 import { ALGORITHMS } from "../src/cube/algorithms.js";
 import { average, best, formatTime, inspectionPenalty, parseTimes, result } from "../src/cube/timer.js";
+import { readCube, sample, turns } from "../src/cube/scan.js";
 
 const scrambled = (n, scramble) => applyMoves(solvedState(n), scramble);
 const loaders = { 2: cube2x2x2, 3: cube3x3x3 };
@@ -298,4 +299,75 @@ describe("timer", () => {
       3: [good],
     });
   });
+});
+
+// Colours as a camera might see them, which differ from the site's own.
+const CAMERA = { U: [230, 210, 40], R: [235, 100, 30], F: [30, 150, 80], D: [230, 230, 230], L: [180, 30, 40], B: [20, 70, 170] };
+
+function photograph(state, n, random, { side = 0.1, light = [1, 1, 1], noise = 6, turned = false, logo = false } = {}) {
+  const gauss = () => Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random());
+  return FACES.map((_, f) => {
+    const gain = 1 + side * (2 * random() - 1);
+    const face = state.slice(f * n * n, (f + 1) * n * n).map((letter, i) => {
+      const seen = CAMERA[logo && n === 3 && f === 3 && i === 4 ? "B" : letter]; // a logo on the white centre
+      return seen.map((v, c) => Math.round(Math.max(0, Math.min(255, v * gain * light[c] + gauss() * noise))));
+    });
+    const turn = turned ? turns(n)[Math.floor(random() * 4)] : null;
+    return turn ? turn.map((i) => face[i]) : face;
+  });
+}
+
+const WARM = { side: 0.2, light: [1, 0.8, 0.55], noise: 12, turned: true };
+
+describe.each([2, 3])("%ix scan", (n) => {
+  it("reads each cell's middle colour, ignoring glare", () => {
+    const width = 20 * n;
+    const pixels = new Uint8ClampedArray(width * width * 4);
+    for (let i = 0; i < width * width; i++) pixels.set([(i % width) < 20 ? 200 : 40, 10, 10, 255], i * 4);
+    pixels.set([255, 255, 255, 255], (10 * width + 10) * 4);
+    expect(sample(pixels, width, n).slice(0, 2)).toEqual([[200, 10, 10], [40, 10, 10]]);
+  });
+
+  it.each([
+    ["good light", {}],
+    ["warm light with sides any way up", WARM],
+    ["a logo on the white centre", { ...WARM, light: [1, 0.9, 0.8], logo: true }],
+  ])("reads scrambled cubes in %s", (_, conditions) => {
+    const random = seeded(n);
+    let right = 0;
+    for (let i = 0; i < 10; i++) {
+      const state = scrambled(n, randomScramble(30, random));
+      right += readCube(photograph(state, n, random, conditions), n)?.state.join("") === state.join("");
+    }
+    expect(right).toBeGreaterThanOrEqual(9); // warm light is about 98% in simulation, not certain
+  });
+
+  it("only ever answers with a legal cube, and marks most misread stickers", () => {
+    const random = seeded(10 + n);
+    let wrong = 0;
+    let unmarked = 0;
+    for (let i = 0; i < 20; i++) {
+      const state = scrambled(n, randomScramble(30, random));
+      const photos = photograph(state, n, random, { side: 0.35, light: [0.55, 0.5, 0.42], noise: 12, turned: true });
+      const read = readCube(photos, n);
+      if (!read) continue;
+      expect(validate(read.state)).toEqual([]);
+      read.state.forEach((letter, at) => {
+        if (letter === state[at]) return;
+        wrong++;
+        if (!read.unsure.includes(at)) unmarked++;
+      });
+    }
+    expect(unmarked).toBeLessThanOrEqual(wrong / 2);
+  });
+
+  it("refuses photos taken from two different cubes", () => {
+    const random = seeded(20 + n);
+    let refused = 0;
+    for (let i = 0; i < 10; i++) {
+      const [a, b] = [0, 1].map(() => photograph(scrambled(n, randomScramble(30, random)), n, random));
+      refused += !readCube(a.map((face, f) => (f % 2 ? b[f] : face)), n);
+    }
+    expect(refused).toBeGreaterThanOrEqual(8);
+  }, 30_000);
 });

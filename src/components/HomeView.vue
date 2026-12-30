@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       <Cube3D :state="state" :turning="turning" :facing="facing" />
     </div>
     <div class="hero-foot">
-      <p>Paint your scrambled cube and follow the moves, or learn the method and race the clock.</p>
+      <p>Scan or paint your scrambled cube and follow the moves, or learn the method and race the clock.</p>
       <div class="row">
         <a class="button primary" :href="`${home}?view=solve`" @click="start">Start Solving</a>
         <a class="button" :href="`${home}?view=solve#daily`">Cube of the Day</a>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, shallowRef } from "vue";
 import { decode } from "./cube/share.js";
+import { reloadIntoNewVersion, waiting } from "./update.js";
 import AlgorithmsView from "./components/AlgorithmsView.vue";
 import CaseDrill from "./components/CaseDrill.vue";
 import HomeView from "./components/HomeView.vue";
@@ -92,6 +93,11 @@ read();
         </a>
       </nav>
     </header>
+
+    <!-- The running timer covers the page, so this cannot interrupt a solve. -->
+    <p v-if="waiting" class="update" role="status">
+      New version ready. <button type="button" @click="reloadIntoNewVersion">Reload</button>
+    </p>
 
     <main id="main" ref="main" tabindex="-1">
       <!-- The opening page is not kept, so its entrance plays again on return. -->
